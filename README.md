@@ -2,23 +2,29 @@
 
 Shadertoy-style GLSL shaders as a calm, keyboard-first screensaver and viewer for [Omarchy](https://omarchy.org).
 
+**Shadertoy-compatible GLSL, compiled to SPIR-V, rendered with Vulkan.**
+
 Designed together by [Allan](https://github.com/allandehn) and [Grok](https://x.ai).
 
-![The start page with the five example shaders](docs/list.png)
+![The start page with the six example shaders](docs/list.png)
 
 ![The editor open on Northern Veil](docs/editor.png)
 
+## At a glance
+
+**What you can do.** Paste Shadertoy code and it runs. Star, hide, multi-select and trash shaders, with undo. An editor with a live preview and every compile error linked to its line. Built-in noise textures or your own images as channels. Quality and fps per shader, and it adapts on its own on slow machines. Shaders that are too heavy get paused. Follows your Omarchy theme live. English and Danish.
+
+**What you need.** Omarchy (Arch with Hyprland). Install with one `curl … | bash` line; packages are signed, and updates arrive with `omarchy update`. Needs Qt 6.6 or newer (`qt6-base`, `qt6-declarative`, `qt6-shadertools`) and `glslang`. Any GPU with Vulkan or OpenGL works, and it's built to stay smooth on weak machines.
+
+**Under the hood.** Shaders are written in Shadertoy's dialect of GLSL (`mainImage`, `iTime`, `iResolution`, `iMouse`, `iChannel0–3`). Shady wraps that into GLSL 4.40, checks it with glslang (the Khronos reference compiler) so it can list every error, and compiles it with Qt's shader tool `qsb` into SPIR-V for Vulkan plus GLSL for OpenGL. Qt's rendering layer (RHI) then draws it with Vulkan, falling back to OpenGL.
+
 ## Features
 
-- Paste Shadertoy code (`mainImage`, `iTime`, `iResolution`, `iMouse`, `iChannel0–3`) and it runs. A `// @name` / `@author` / `@description` / `@license` header fills in the details.
 - Six examples, including Crouwel's New Alphabet (glyphs after Wim Crouwel drawing themselves on a grid) and Pixel Arcade (a bouncing invader, made for the CRT finish).
 - Click a shader to run it. Hover a card to star it or trash it, with tooltips.
 - The viewer shows a centred badge when a shader starts (name, author, keys) and again when you change quality, fps or auto-adapt.
-- Key hints along the bottom of every screen, written as `key:action`, and `?` for the full list. The mouse back button works like `esc`.
-- Star, hide, multi-select, Trash with undo.
-- An editor with a live preview, built-in noise textures or your own images as channels, and every compile error linked to its line.
-- Quality and fps per shader, auto-adapt on slow machines, and a pause for shaders that are too heavy.
-- Follows your Omarchy theme live. English and Danish.
+- Key hints along the bottom of every screen, written as `key action`, and `?` for the full list. The mouse back button works like `esc`.
+- A `// @name` / `@author` / `@description` / `@license` header fills in the details.
 
 Press `?` in the app for every key.
 
