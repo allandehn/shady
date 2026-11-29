@@ -885,7 +885,8 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
             check(hotRows() == QList<int>{2} && list->property("currentRow").toInt() == 2, QString("hover takes the highlight (hot %1)").arg(hotRows().size()));
             if (canPlay) check(playing() <= 1, "only the hovered card plays");
             key(win, Qt::Key_Right);
-            check(hotRows() == QList<int>{3}, QString("keys move it off the hovered card (hot %1)").arg(hotRows().size()));
+            waitFor([&] { return hotRows() == QList<int>{3}; }, 500);
+            check(hotRows() == QList<int>{3}, QString("keys move it off the hovered card (hot %1: %2)").arg(hotRows().size()).arg(QString::number(hotRows().value(0, -1))));
             if (canPlay) check(playing() <= 1, "only the key-selected card plays");
             // A synthetic hover at the same spot (as when cards scroll under a still cursor) must not steal it.
             mouse(win, still, QEvent::MouseMove);
@@ -963,6 +964,11 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
         }
 
         {   // Grid motion try-out: gliding outline that retargets, and a lift skipped on auto-repeat.
+            // Pause the background liveliness meter: with many examples it can hitch
+            // llvmpipe and make the 30–40 ms glide samples miss the motion.
+            QObject *lively = win->findChild<QObject *>("livelyMaker");
+            const bool livelyPaused = lively && lively->property("paused").toBool();
+            if (lively) lively->setProperty("paused", true);
             QQuickItem *hl = nullptr;
             for (QQuickItem *i : allItems(win->contentItem())) if (i->objectName() == "cardHighlight") hl = i;
             auto cardAt = [&](int i) -> QQuickItem * { for (QQuickItem *c : allItems(win->contentItem()))
@@ -1011,6 +1017,7 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
             }
             lib->setGridMotion(motion0); lib->setGridLift(lift0);
             QMetaObject::invokeMethod(list, "focusRow", Q_ARG(QVariant, 0));
+            if (lively) lively->setProperty("paused", livelyPaused);
         }
         QMetaObject::invokeMethod(list, "focusRow", Q_ARG(QVariant, 0));
 
@@ -1068,12 +1075,35 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
         } else check(false, "star and × chips exist");
 
         // Left-click a card runs it; the mouse back button acts like Esc.
+        // Caption layout is then measured on Northern Veil, a short built-in name,
+        // so the 620 px "hints share the name's row" checks don't depend on
+        // whichever example now sorts first alphabetically.
         QMetaObject::invokeMethod(list, "focusRow", Q_ARG(QVariant, 0));
         lib->setLearnedViewerKeys(false); // the caption test starts as a fresh user
-        if (auto *c0 = firstOf("starChip")) {
+        const QString clickSlug = lib->get(0).value("slug").toString();
+        auto chipOn = [&](const QString &slug) -> QQuickItem * {
+            for (QQuickItem *c : allItems(win->contentItem())) {
+                if (c->objectName() != QLatin1String("starChip")) continue;
+                for (QQuickItem *a = c; a; a = a->parentItem())
+                    if (a->property("slug").isValid() && a->property("isNew").isValid()) {
+                        if (a->property("slug") == slug) return c;
+                        break;
+                    }
+            }
+            return nullptr;
+        };
+        waitFor([&] { return chipOn(clickSlug); }, 3000);
+        if (auto *c0 = chipOn(clickSlug)) {
             const QPointF mid = c0->mapToScene(QPointF(-60, 60));
             click(win, mid);
             check(viewer->isVisible() && !list->isVisible(), "a left click on a card runs it");
+            key(win, Qt::Key_Escape);
+            waitFor([&] { return list->isVisible() && !viewer->isVisible(); }, 3000);
+            QMetaObject::invokeMethod(list, "focusSlug", Q_ARG(QVariant, QStringLiteral("northern-veil")));
+            lib->setLearnedViewerKeys(false);
+            key(win, Qt::Key_Return);
+            waitFor([&] { return viewer->isVisible() && !list->isVisible(); }, 3000);
+            check(viewer->isVisible() && !list->isVisible(), "Enter opens Northern Veil for the caption layout");
             auto *caption = viewer->findChild<QQuickItem *>("caption");
             auto *badgeItem = viewer->findChild<QQuickItem *>("badge");
             auto vis = [&](const char *name) { int n = 0; for (QQuickItem *i : allItems(viewer)) if (i->objectName() == QLatin1String(name) && i->isVisible()) ++n; return n; };

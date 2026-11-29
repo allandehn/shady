@@ -48,6 +48,14 @@ qt_add_resources(shady "examples"
     examples/northern-veil.glsl examples/plasma-drift.glsl
     examples/cell-garden.glsl examples/warp-tunnel.glsl
     examples/crouwel-new-alphabet.glsl examples/pixel-arcade.glsl
+    examples/rain-rings-on-a-pond.glsl examples/river-riffle-over-cobbles.glsl
+    examples/deep-water-swell.glsl examples/kelvin-ship-wake.glsl
+    examples/shoreline-swash.glsl examples/shore-break.glsl
+    examples/fish-scales.glsl examples/beetle-wing-cases.glsl
+    examples/butterfly-wing-scales.glsl examples/labradorite.glsl
+    examples/star-sapphire.glsl examples/quartz-geode.glsl
+    examples/bismuth-hopper-crystal.glsl examples/stress-fringes.glsl
+    examples/calcite-double-imaging.glsl examples/translucent-watermark.glsl
 )
 # The 0.2.0 Crouwel source, for the example-update self-test.
 qt_add_resources(shady "selftest_fixtures"
@@ -85,3 +93,9 @@ endforeach()
 install(FILES data/icons/hicolor/shady.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/shady)
 install(FILES README.md DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/shady)
+# Notices for the bundled GLSL Studies examples (the shaders themselves are in the binary).
+install(FILES
+    examples/glsl-studies/LICENSE
+    examples/glsl-studies/THIRD_PARTY_NOTICES.md
+    examples/glsl-studies/README.md
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/shady/glsl-studies)
