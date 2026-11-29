@@ -6,7 +6,7 @@ Shadertoy-style GLSL shaders as a calm, keyboard-first screensaver and viewer fo
 
 Designed together by [Allan](https://github.com/allandehn) and [Grok](https://x.ai).
 
-![The start page with the six example shaders](docs/list.png)
+![The start page with the twenty-two example shaders](docs/list.png)
 
 ![The editor open on Northern Veil](docs/editor.png)
 
@@ -20,7 +20,7 @@ Designed together by [Allan](https://github.com/allandehn) and [Grok](https://x.
 
 ## Features
 
-- Six examples, including Crouwel's New Alphabet (glyphs after Wim Crouwel drawing themselves on a grid) and Pixel Arcade (a bouncing invader, made for the CRT finish).
+- Twenty-two examples, including Crouwel's New Alphabet (glyphs after Wim Crouwel drawing themselves on a grid), Pixel Arcade (a bouncing invader, made for the CRT finish), and sixteen material studies from Gökay Aydoğan's [GLSL Studies](https://github.com/gokayfem/glsl-studies).
 - Click a shader to run it. Hover a card to star it or trash it, with tooltips.
 - The viewer shows a centred badge when a shader starts (name, author, keys) and again when you change quality, fps or auto-adapt.
 - Key hints along the bottom of every screen, written as `key action`, and `?` for the full list. The mouse back button works like `esc`.
@@ -97,8 +97,9 @@ To also remove the Shady package source, delete the `[shady]` section from `/etc
 
 ## License
 
-MIT. See [LICENSE](LICENSE). The example shaders are MIT too.
+MIT. See [LICENSE](LICENSE). The example shaders are MIT too. The GLSL Studies pack keeps its own [LICENSE](examples/glsl-studies/LICENSE) and [third-party notices](examples/glsl-studies/THIRD_PARTY_NOTICES.md).
 
 ## Credits
 
 - The optional CRT finish (Settings → CRT finish, a 0–100% slider; or `crt = 50` in the config, `SHADY_CRT=0–100` for one run) is inspired by Timothy Lottes's public-domain CRT scan-line shader ("Please take and use, change, or whatever."). Shady's `shaders/crt.frag` is a small rewrite of its ideas, credited in the file.
+- Sixteen bundled examples are ported from [GLSL Studies](https://github.com/gokayfem/glsl-studies) by Gökay Aydoğan (MIT). Notices and the port notes are in [examples/glsl-studies](examples/glsl-studies/).
