@@ -678,7 +678,7 @@ FocusScope {
             anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
             spacing: 16
             Label { visible: ed.broken && ed.width >= 560; text: qsTr("Saves as draft"); dim: true; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
-            Button { id: saveBtn; primary: true; text: qsTr("Save"); onClicked: ed.save()
+            Button { id: saveBtn; objectName: "saveButton"; primary: true; text: qsTr("Save"); onClicked: ed.save()
                      KeyNavigation.tab: name; KeyNavigation.backtab: slots.itemAt(3) }
         }
     }

@@ -1956,25 +1956,27 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
                   QString("cursor near column 0 stays visible right of the gutter (at %1, gutter %2)").arg(cx2).arg(gutter->width()));
         }
 
-        // Pointer shapes: I-beam over the code (also below the text) and over fields; arrow on the
-        // gutter. Offscreen has no real cursor, so check which hover handler is hovered and its shape.
+        // Pointer shapes, read from the window: I-beam over the code (also below the text) and
+        // over a field (its text and its padding), arrow on the gutter, pointing hand on Save.
+        // (Round 2: a window-wide MouseArea on top used to hide all of these.)
         if (flick && gutter) {
-            auto *ib = editor->findChild<QObject *>("codeIBeam");
-            auto *ga = editor->findChild<QObject *>("gutterArrow");
+            auto shapeAt = [&](QQuickItem *it, QPointF local) {
+                mouse(win, it->mapToScene(local), QEvent::MouseMove);
+                waitFor([] { return false; }, 30);
+                return int(win->cursor().shape());
+            };
             auto *nameIn = nameF ? nameF->property("input").value<QQuickItem *>() : nullptr;
-            auto *fb = nameF ? nameF->findChild<QObject *>("fieldIBeam") : nullptr;
-            auto at = [&](QQuickItem *it, QPointF local) { mouse(win, it->mapToScene(local), QEvent::MouseMove); waitFor([] { return false; }, 30); };
-            auto hov = [](QObject *h) { return h && h->property("hovered").toBool(); };
-            at(flick, QPointF(flick->width() / 2, 20));
-            const bool onCode = hov(ib) && !hov(ga);
-            at(gutter, QPointF(gutter->width() / 2, 20));
-            const bool onGutter = hov(ga);
-            bool onPad = false;
-            if (nameIn) { at(nameIn->parentItem(), QPointF(3, 10)); onPad = hov(fb); }
-            check(onCode && onGutter && onPad && ib->property("cursorShape").toInt() == Qt::IBeamCursor
-                  && ga->property("cursorShape").toInt() == Qt::ArrowCursor && fb->property("cursorShape").toInt() == Qt::IBeamCursor,
-                  QString("pointer: I-beam over the code (%1) and a field's padding (%2), arrow on the gutter (%3)")
-                      .arg(onCode).arg(onPad).arg(onGutter));
+            auto *save = editor->findChild<QQuickItem *>("saveButton");
+            const int onCode = shapeAt(flick, QPointF(flick->width() / 2, 20));
+            const int below = shapeAt(flick, QPointF(flick->width() / 2, flick->height() - 16)); // above the scroll bar
+            const int onGutter = shapeAt(gutter, QPointF(gutter->width() / 2, 20));
+            const int onText = nameIn ? shapeAt(nameIn, QPointF(nameIn->width() / 2, nameIn->height() / 2)) : -1;
+            const int onPad = nameIn ? shapeAt(nameIn->parentItem(), QPointF(3, 10)) : -1;
+            const int onSave = save ? shapeAt(save, QPointF(save->width() / 2, save->height() / 2)) : -1;
+            check(onCode == Qt::IBeamCursor && below == Qt::IBeamCursor && onGutter == Qt::ArrowCursor
+                  && onText == Qt::IBeamCursor && onPad == Qt::IBeamCursor && onSave == Qt::PointingHandCursor,
+                  QString("pointer: code %1, below the text %2, gutter %3, field text %4, field padding %5, Save %6 (I-beam 4, arrow 0, hand 13)")
+                      .arg(onCode).arg(below).arg(onGutter).arg(onText).arg(onPad).arg(onSave));
             mouse(win, QPointF(1, 1), QEvent::MouseMove); // park the pointer out of the way
         }
     }
