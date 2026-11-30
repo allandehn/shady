@@ -10,6 +10,12 @@
 - Editor: Home and ← from the end of a long line scroll all the way back to the left, with the cursor clear of the line numbers.
 - Editor: the text (I-beam) pointer over the whole code pane and over every field including its padding; the line numbers keep the arrow. Clicking below the last line puts the cursor there.
 - Testing: scripts/isolated-session.sh runs a command on a private D-Bus that can't start desktop services, so a test run no longer leaves "Process crashed: xdg-desktop-portal-hyprland" or AT-SPI warnings behind (same script as OmaEar's).
+- Editor: the code pane's rounded corners stay clean; the line numbers and line tints no longer poke out of them, also after a rounding change.
+- Editor: the text (I-beam) and pointing-hand pointers work again; a window-wide mouse-back-button catcher was hiding them.
+- Editor: a subtle band marks the current line (full width, also when scrolled sideways; hidden while text is selected), and its line number is brighter.
+- Editor: thin scroll bars, vertical and sideways, appear on scroll or hover and fade after about a second (no fade with reduced motion).
+- Editor: typing in Name, Author, License or Description updates an existing `// @name`-style line in the leading comment. A missing line is never added; one undo step per typed run.
+- Viewer: CRT finish per shader. PgUp/PgDn change it live in 10% steps with a centred badge, and it's saved in that shader's `shader.toml`; shaders you haven't changed follow the Settings default. The bottom hint row shows `pg↑↓ crt` when it fits beside the name (wider windows and fullscreen).
 
 ## 0.3.0
 
