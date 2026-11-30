@@ -98,7 +98,8 @@ void GlslHighlighter::setDocument(QQuickTextDocument *d)
     // 10000 chars, and its bookkeeping loses the blocks above the old viewport
     // when the text is then replaced (the editor reuses one TextEdit for every
     // shader): lines stay blank until edited. Shaders are small enough to always
-    // render whole, so drop the flag setText() turns on, before the next frame.
+    // render whole, so drop the flag setText() turns on (queued, after the text
+    // change) and redraw everything in case a frame got in first (renderWhole).
     if (m_edit) {
         connect(m_edit, SIGNAL(textChanged()), this, SLOT(renderWhole()), Qt::QueuedConnection);
         renderWhole();
@@ -115,8 +116,17 @@ void GlslHighlighter::setTextDocument(QTextDocument *d)
 
 void GlslHighlighter::renderWhole()
 {
-    if (m_edit && (m_edit->flags() & QQuickItem::ItemObservesViewport))
-        m_edit->setFlag(QQuickItem::ItemObservesViewport, false);
+    if (!m_edit || !(m_edit->flags() & QQuickItem::ItemObservesViewport)) return;
+    m_edit->setFlag(QQuickItem::ItemObservesViewport, false);
+    // A frame may already have been drawn in visible-blocks-only mode: on a busy
+    // desktop the next frame can run before this queued call. Dropping the flag
+    // alone doesn't draw the blocks that frame skipped, so they stayed blank until
+    // selected, on every load of that shader (Beetle Wing Cases, PR #12). A
+    // selection colour change makes the TextEdit redraw the whole document, as
+    // selecting does, so nudge selectedTextColor (not bound in QML) and set it back.
+    const QColor c = m_edit->property("selectedTextColor").value<QColor>();
+    m_edit->setProperty("selectedTextColor", QColor(c.red(), c.green(), c.blue() ^ 1, c.alpha()));
+    m_edit->setProperty("selectedTextColor", c);
 }
 
 void GlslHighlighter::setTheme(QObject *t)

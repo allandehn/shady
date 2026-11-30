@@ -16,6 +16,7 @@
 - Editor: thin scroll bars, vertical and sideways, appear on scroll or hover and fade after about a second (no fade with reduced motion).
 - Editor: typing in Name, Author, License or Description updates an existing `// @name`-style line in the leading comment. A missing line is never added; one undo step per typed run.
 - Viewer: CRT finish per shader. PgUp/PgDn change it live in 10% steps with a centred badge, and it's saved in that shader's `shader.toml`; shaders you haven't changed follow the Settings default. The bottom hint row shows `pg↑↓ crt` when it fits beside the name (wider windows and fullscreen).
+- Editor: long shaders (over 10 000 characters, e.g. Beetle Wing Cases) no longer leave lines blank further down when the first frame beat our whole-document switch; every line is drawn on every open, without selecting first.
 
 ## 0.3.0
 

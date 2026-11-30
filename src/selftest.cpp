@@ -903,6 +903,80 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
                 click(win, pc + QPointF(1, 0));
                 waitFor([&] { return editor->isVisible(); }, 3000);
                 check(editor->isVisible(), "clicking the pencil opens the editor");
+                {   // First editor open of the session, a long shader (> 10000 chars), scrolled:
+                    // every line that scrolls into view must be painted (Allan's PR #12 report:
+                    // lines 63-88 of Beetle Wing Cases blank until selected).
+                    auto *code = editor->findChild<QQuickItem *>("code");
+                    auto *flick = editor->findChild<QQuickItem *>("codeFlick");
+                    const QString slug = editor->property("slug").toString();
+                    const QStringList src = lib->codeOf(slug).split('\n');
+                    check(lib->get(lib->rowOf(slug)).value("name") == "Beetle Wing Cases" && lib->codeOf(slug).size() > 10000,
+                          QString("the first card is the long Beetle Wing Cases (%1, %2 chars)").arg(slug).arg(lib->codeOf(slug).size()));
+                    waitFor([] { return false; }, 300);
+                    // Painted lines among the non-empty source lines fully inside the code view.
+                    auto paintedInView = [&](const QString &tag, int &firstLine, int &lastLine) {
+                        const QImage img = win->grabWindow();
+                        const qreal k = img.width() / qreal(win->width());
+                        const QRectF view = flick->mapRectToScene(QRectF(0, 0, flick->width(), flick->height()));
+                        const QPointF o = code->mapToScene(QPointF(0, 0));
+                        const qreal lh = code->property("lineH").toReal();
+                        const qreal top = code->property("topPadding").toReal();
+                        const QColor bg = img.pixelColor(int((view.right() - 30) * k), int((view.bottom() - 4) * k));
+                        int painted = 0, withText = 0; firstLine = -1; lastLine = -1;
+                        QStringList blank;
+                        for (int l = 0; l < src.size(); ++l) {
+                            const qreal y0 = o.y() + top + l * lh, y1 = y0 + lh;
+                            if (y0 < view.top() || y1 > view.bottom() - 12) continue; // whole line in view, above the sideways bar
+                            if (firstLine < 0) firstLine = l + 1;
+                            lastLine = l + 1;
+                            if (src[l].trimmed().isEmpty()) continue;
+                            ++withText;
+                            int lit = 0;
+                            for (int y = int((y0 + 2) * k); y < int((y1 - 2) * k); ++y)
+                                for (int x = int((view.left() + 40) * k); x < int((view.right() - 14) * k); ++x) {
+                                    const QColor c = img.pixelColor(x, y);
+                                    if (qAbs(c.red() - bg.red()) + qAbs(c.green() - bg.green()) + qAbs(c.blue() - bg.blue()) > 90) ++lit;
+                                }
+                            if (lit > 3) ++painted; else blank << QString::number(l + 1);
+                        }
+                        if (const QString sd = qEnvironmentVariable("SHADY_SHOTS"); !sd.isEmpty()) img.save(sd + "/editor-first-open-" + tag + ".png");
+                        return std::make_tuple(painted, withText, blank.join(","));
+                    };
+                    const qreal lh = code->property("lineH").toReal();
+                    int f = 0, l = 0;
+                    for (const auto &[tag, cy] : QList<std::pair<QString, qreal>>{{"top", 0}, {"line27", 26 * lh}, {"line63", 62 * lh}, {"bottom", 1e9}}) {
+                        const qreal maxY = qMax<qreal>(0, flick->property("contentHeight").toReal() - flick->height());
+                        flick->setProperty("contentY", qMin(cy, maxY));
+                        waitFor([] { return false; }, 200);
+                        const auto [painted, withText, blank] = paintedInView(tag, f, l);
+                        check(withText > 5 && painted == withText,
+                              QString("first open, scrolled to %1: every line in view is painted (%2/%3, lines %4-%5%6)")
+                                  .arg(tag).arg(painted).arg(withText).arg(f).arg(l).arg(blank.isEmpty() ? QString() : ", blank: " + blank));
+                    }
+                    flick->setProperty("contentY", 0);
+                    // The order Allan's desktop hit: a frame is drawn while Qt still renders only
+                    // the visible blocks (> 10000 chars), and only then is that mode dropped. The
+                    // blocks that were never drawn must still show up when scrolled to.
+                    auto *hl = code->findChild<QObject *>("highlighter");
+                    QMetaObject::invokeMethod(editor, "openShader", Q_ARG(QVariant, QString()));
+                    waitFor([] { return false; }, 150);
+                    QMetaObject::invokeMethod(editor, "openShader", Q_ARG(QVariant, slug));
+                    code->setFlag(QQuickItem::ItemObservesViewport, true);
+                    code->update();
+                    win->grabWindow(); // a frame drawn in visible-blocks-only mode
+                    check(hl && QMetaObject::invokeMethod(hl, "renderWhole"), "the highlighter's renderWhole can be called");
+                    waitFor([] { return false; }, 200);
+                    for (const auto &[tag, cy] : QList<std::pair<QString, qreal>>{{"late-line63", 62 * lh}, {"late-bottom", 1e9}}) {
+                        const qreal maxY = qMax<qreal>(0, flick->property("contentHeight").toReal() - flick->height());
+                        flick->setProperty("contentY", qMin(cy, maxY));
+                        waitFor([] { return false; }, 200);
+                        const auto [painted, withText, blank] = paintedInView(tag, f, l);
+                        check(withText > 5 && painted == withText,
+                              QString("drawn once in visible-only mode, then scrolled to %1: every line is painted (%2/%3, lines %4-%5%6)")
+                                  .arg(tag).arg(painted).arg(withText).arg(f).arg(l).arg(blank.isEmpty() ? QString() : ", blank: " + blank));
+                    }
+                    flick->setProperty("contentY", 0);
+                }
                 key(win, Qt::Key_Escape);
                 waitFor([&] { return !editor->isVisible(); }, 3000);
                 const int r0 = list->property("currentRow").toInt();
@@ -1611,12 +1685,15 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
                 int p40 = 0; for (int i = 0; i < 39; ++i) p40 = bt.indexOf('\n', p40) + 1;
                 code->setProperty("cursorPosition", p40 + 4);
                 waitFor([] { return false; }, 100);
+                auto *vbar = editor->findChild<QQuickItem *>("codeVBar");
+                auto *thumb = vbar ? vbar->property("contentItem").value<QQuickItem *>() : nullptr;
+                // Let the bar fall asleep first (the cursor move above may have scrolled
+                // and woken it), so the timing below starts from this one scroll.
+                waitFor([&] { return thumb && thumb->opacity() == 0; }, 4000);
                 QElapsedTimer fade; // from the scroll, so a slow grab below can't eat the idle second
                 flick->setProperty("contentY", qMax<qreal>(0, code->property("cursorRectangle").toRectF().y() - 60));
                 fade.start();
                 waitFor([] { return false; }, 250);
-                auto *vbar = editor->findChild<QQuickItem *>("codeVBar");
-                auto *thumb = vbar ? vbar->property("contentItem").value<QQuickItem *>() : nullptr;
                 const qreal shownOpacity = thumb ? thumb->opacity() : -1;
                 auto *band = editor->findChild<QQuickItem *>("currentLineBand");
                 auto *gband = editor->findChild<QQuickItem *>("currentLineGutter");
