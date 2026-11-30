@@ -331,7 +331,7 @@ QVariant Library::data(const QModelIndex &idx, int role) const
         if (role == SlugRole || role == StateRole) return QString();
         if (role == NameRole) return tr("New shader");
         if (role == ShaderUrlRole || role == StillUrlRole) return QUrl();
-        if (role == LivelyRole) return -1;
+        if (role == LivelyRole || role == CrtRole) return -1;
         return role == StarredRole || role == HiddenRole || role == TrashedRole ? QVariant(false) : QVariant(0);
     }
     if (idx.row() > m_rows.size()) return {};
@@ -360,6 +360,7 @@ QVariant Library::data(const QModelIndex &idx, int role) const
     case TrashedRole: return e.trashed;
     case ChannelsRole: return channelsOf(e.slug);
     case LivelyRole: return livelyOf(e.code);
+    case CrtRole: return e.meta.contains(QStringLiteral("crt")) ? std::clamp(e.meta.value("crt").toInt(), 0, 100) : -1;
     case RemovedRole: {
         const QDateTime t = QDateTime::fromString(e.meta.value("trashed").toString(), Qt::ISODate);
         if (!t.isValid()) return QString();
@@ -377,7 +378,7 @@ QHash<int, QByteArray> Library::roleNames() const
             {StarredRole, "starred"}, {HiddenRole, "hidden"}, {StateRole, "shaderState"},
             {ErrorLineRole, "errorLine"}, {ErrorTextRole, "errorText"}, {ShaderUrlRole, "shaderUrl"},
             {StillUrlRole, "stillUrl"}, {IsNewRole, "isNew"}, {TrashedRole, "trashed"},
-            {RemovedRole, "removed"}, {ChannelsRole, "channels"}, {LivelyRole, "lively"}};
+            {RemovedRole, "removed"}, {ChannelsRole, "channels"}, {LivelyRole, "lively"}, {CrtRole, "crt"}};
 }
 
 QVariantMap Library::get(int row) const
@@ -487,6 +488,23 @@ void Library::setFps(int row, int fps)
     e.dirty = true;
     m_saveTimer.start();
     changed(m_rows[row], {FpsRole});
+}
+
+void Library::setShaderCrt(int row, int amount)
+{
+    if (row < 0 || row >= m_rows.size()) return;
+    ShaderEntry &e = m_entries[m_rows[row]];
+    if (amount < 0) { // back to the Settings default
+        if (!e.meta.contains(QStringLiteral("crt"))) return;
+        e.meta.remove(QStringLiteral("crt"));
+    } else {
+        amount = std::clamp(amount, 0, 100);
+        if (e.meta.contains(QStringLiteral("crt")) && e.meta.value("crt").toInt() == amount) return;
+        e.meta.insert(QStringLiteral("crt"), amount);
+    }
+    e.dirty = true;
+    m_saveTimer.start();
+    changed(m_rows[row], {CrtRole});
 }
 
 QString Library::stillTarget(int row) const

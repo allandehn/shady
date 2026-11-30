@@ -63,7 +63,7 @@ public:
     Q_ENUM(Filter)
     enum Role { SlugRole = Qt::UserRole + 1, NameRole, AuthorRole, LicenseRole, DescriptionRole,
                 QualityRole, FpsRole, StarredRole, HiddenRole, StateRole, ErrorLineRole,
-                ErrorTextRole, ShaderUrlRole, StillUrlRole, IsNewRole, TrashedRole, RemovedRole, ChannelsRole, LivelyRole };
+                ErrorTextRole, ShaderUrlRole, StillUrlRole, IsNewRole, TrashedRole, RemovedRole, ChannelsRole, LivelyRole, CrtRole };
 
     Library(const QString &dataDir, const QString &cacheDir, int maxFps, QObject *parent = nullptr,
             const QString &configDir = {});
@@ -107,6 +107,9 @@ public:
     Q_INVOKABLE QString undo();            // returns the slug to focus, empty if nothing
     Q_INVOKABLE void setQuality(int row, int pct);
     Q_INVOKABLE void setFps(int row, int fps);
+    // Per-shader CRT strength 0..100 (PgUp/PgDn in the viewer); -1 = follow the global
+    // crtAmount (Settings), which is also what the model's "crt" role reports then.
+    Q_INVOKABLE void setShaderCrt(int row, int amount);
     Q_INVOKABLE int stepFps(int fps, int dir) const;
     Q_INVOKABLE QString stillTarget(int row) const;
     Q_INVOKABLE void stillSaved(int row);

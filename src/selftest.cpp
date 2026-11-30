@@ -808,6 +808,35 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
     }
     for (int i = 0; i < 12; ++i) key(win, Qt::Key_Down);
     check(viewer->property("quality").toInt() == 10, "quality stops at 10%");
+    {   // CRT per shader: PgUp/PgDn in 10% steps with the centred badge, saved with this shader only.
+        const int row = viewer->property("row").toInt();
+        const int c0 = viewer->property("crtAmount").toInt();
+        check(lib->get(row).value("crt").toInt() == -1 && c0 == lib->crtAmount(), QString("CRT follows the Settings default until set (%1)").arg(c0));
+        key(win, Qt::Key_PageUp);
+        auto *bl = viewer->findChild<QQuickItem *>("badgeLabel");
+        auto *bv = viewer->findChild<QQuickItem *>("badgeValue");
+        const int c1 = viewer->property("crtAmount").toInt();
+        check(c1 == std::min(100, c0 + 10) && lib->get(row).value("crt").toInt() == c1
+              && bl && bl->property("text").toString() == "CRT FINISH" && bv && bv->property("text").toString() == QString("%1%").arg(c1),
+              QString("PgUp raises this shader's CRT with a badge (%1 -> %2, %3 %4)").arg(c0).arg(c1)
+                  .arg(bl ? bl->property("text").toString() : "?", bv ? bv->property("text").toString() : "?"));
+        auto *vv = viewer->findChild<QQuickItem *>("viewerView");
+        check(vv && vv->property("crt").toBool() && vv->property("crtAmount").toInt() == c1, "the CRT pass runs at the shader's strength");
+        if (const QString sd = qEnvironmentVariable("SHADY_SHOTS"); !sd.isEmpty()) {
+            for (int i = 0; i < 4; ++i) key(win, Qt::Key_PageUp); // 50%, so the scanlines show in the shot
+            waitFor([] { return false; }, 250);
+            win->grabWindow().save(sd + "/ui-crt-badge.png");
+        }
+        for (int i = 0; i < 12; ++i) key(win, Qt::Key_PageDown);
+        check(viewer->property("crtAmount").toInt() == 0 && bv && bv->property("text").toString() == "Off" && vv && !vv->property("crt").toBool(),
+              "PgDn stops at Off, and Off means no CRT pass");
+        const int other = row == 0 ? 2 : 0;
+        check(lib->get(other).value("crt").toInt() == -1, "other shaders keep the default CRT");
+        lib->flush();
+        check(readToml(toml).value("crt").toInt() == 0 && readToml(toml).contains("crt"), "the shader's CRT is saved in its shader.toml");
+        lib->setShaderCrt(row, -1);
+        check(lib->get(row).value("crt").toInt() == -1, "-1 puts it back on the Settings default");
+    }
     key(win, Qt::Key_Escape);
     check(list->isVisible() && !viewer->isVisible(), "Esc returns to the list");
 
@@ -1145,7 +1174,7 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
             check(!lib->learnedViewerKeys(), "fresh user hasn't learned the viewer keys");
             waitFor([&] { return caption->opacity() >= 0.999; }, 2000); // fade-in done
             check(vis("captionName") == 1 && vis("captionMeta") == 1 && !badgeItem->isVisible(), "start: caption with name and meta, no badge");
-            check(vis("captionHint") == 4, QString("fresh user: four hints (%1)").arg(vis("captionHint")));
+            check(vis("captionHint") == 4, QString("fresh user, 620 px: four hints, PgUp/PgDn left out as it doesn't fit (%1)").arg(vis("captionHint")));
             if (auto *m = viewer->findChild<QQuickItem *>("captionMeta")) {
                 const QString t = m->property("text").toString();
                 check(t == t.toLower() && t.contains("quality:") && t.contains("fps"), "meta line is lower case with quality and fps: " + t);
@@ -1176,10 +1205,17 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
             win->resize(1280, 720);
             mouse(win, QPointF(200, 200), QEvent::MouseMove);
             layout("wide window", false);
+            {
+                bool crtShown = false;
+                for (QQuickItem *i : allItems(viewer))
+                    if (i->objectName() == QLatin1String("captionHint") && i->isVisible() && i->property("modelData").toList().value(0) == "pg↑↓") crtShown = true;
+                check(vis("captionHint") == 5 && crtShown, QString("wide window: the PgUp/PgDn hint shows too (%1 hints)").arg(vis("captionHint")));
+            }
             shotAs("live-fresh-wide");
             win->resize(400, 700);
             mouse(win, QPointF(200, 200), QEvent::MouseMove);
             layout("narrow window", true);
+            check(vis("captionHint") == 4, QString("narrow window: the PgUp/PgDn hint is left out (%1 hints)").arg(vis("captionHint")));
             shotAs("live-fresh");
             win->resize(orig);
             mouse(win, QPointF(200, 210), QEvent::MouseMove);

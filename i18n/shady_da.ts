@@ -41,27 +41,27 @@
 <context>
     <name>Compiler</name>
     <message>
-        <location filename="../src/compiler.cpp" line="202" />
+        <location filename="../src/compiler.cpp" line="225" />
         <source>big uint literals: try a float hash</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="../src/compiler.cpp" line="211" />
+        <location filename="../src/compiler.cpp" line="234" />
         <source>GLSL has no recursion: use a loop</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="../src/compiler.cpp" line="212" />
+        <location filename="../src/compiler.cpp" line="235" />
         <source>doubles aren't portable: use float</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="../src/compiler.cpp" line="217" />
+        <location filename="../src/compiler.cpp" line="240" />
         <source>failed while converting the compiled shader, so no line is known</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="../src/compiler.cpp" line="218" />
+        <location filename="../src/compiler.cpp" line="241" />
         <source>no line from the compiler · likely here: line %1</source>
         <translation type="unfinished" />
     </message>
@@ -102,231 +102,231 @@
 <context>
     <name>Editor</name>
     <message>
-        <location filename="../qml/Editor.qml" line="160" />
+        <location filename="../qml/Editor.qml" line="185" />
         <source>New shader</source>
         <translation>Ny shader</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="173" />
+        <location filename="../qml/Editor.qml" line="198" />
         <source>Name</source>
         <translation>Navn</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="174" />
+        <location filename="../qml/Editor.qml" line="200" />
         <source>Author</source>
         <translation>Forfatter</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="175" />
+        <location filename="../qml/Editor.qml" line="202" />
         <source>License (optional)</source>
         <translation>Licens (valgfri)</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="178" />
+        <location filename="../qml/Editor.qml" line="205" />
         <source>Description</source>
         <translation>Beskrivelse</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="186" />
+        <location filename="../qml/Editor.qml" line="214" />
         <source>Fragment shader</source>
         <translation>Fragment-shader</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="292" />
-        <location filename="../qml/Editor.qml" line="295" />
-        <location filename="../qml/Editor.qml" line="323" />
+        <location filename="../qml/Editor.qml" line="462" />
+        <location filename="../qml/Editor.qml" line="465" />
+        <location filename="../qml/Editor.qml" line="493" />
         <source>Compiling…</source>
         <translation>Kompilerer…</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="323" />
+        <location filename="../qml/Editor.qml" line="493" />
         <source>Compiled · 0 errors</source>
         <translation>Kompileret · 0 fejl</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="323" />
-        <location filename="../qml/Editor.qml" line="479" />
+        <location filename="../qml/Editor.qml" line="493" />
+        <location filename="../qml/Editor.qml" line="649" />
         <source>Not compiled</source>
         <translation>Ikke kompileret</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="291" />
-        <location filename="../qml/Editor.qml" line="295" />
+        <location filename="../qml/Editor.qml" line="461" />
+        <location filename="../qml/Editor.qml" line="465" />
         <source>Compile</source>
         <translation>Kompiler</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="33" />
+        <location filename="../qml/Editor.qml" line="48" />
         <source>1 error</source>
         <translation>1 fejl</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="33" />
+        <location filename="../qml/Editor.qml" line="48" />
         <source>1 error · line %1</source>
         <translation>1 fejl · linje %1</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="33" />
+        <location filename="../qml/Editor.qml" line="48" />
         <source>1 error · likely line %1</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="34" />
+        <location filename="../qml/Editor.qml" line="49" />
         <source>%1 errors</source>
         <translation>%1 fejl</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="34" />
+        <location filename="../qml/Editor.qml" line="49" />
         <source>%1 errors · first at line %2</source>
         <translation>%1 fejl · første i linje %2</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" />
+        <location filename="../qml/Editor.qml" line="43" />
         <source>1 warning</source>
         <translation>1 advarsel</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" />
+        <location filename="../qml/Editor.qml" line="44" />
         <source>%1 warnings</source>
         <translation>%1 advarsler</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" />
+        <location filename="../qml/Editor.qml" line="43" />
         <source>1 warning · line %1</source>
         <translation>1 advarsel · linje %1</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" />
+        <location filename="../qml/Editor.qml" line="44" />
         <source>%1 warnings · first at line %2</source>
         <translation>%1 advarsler · første i linje %2</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" />
+        <location filename="../qml/Editor.qml" line="39" />
         <source>1 error · 1 warning</source>
         <translation>1 fejl · 1 advarsel</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" />
+        <location filename="../qml/Editor.qml" line="39" />
         <source>1 error · %1 warnings</source>
         <translation>1 fejl · %1 advarsler</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" />
+        <location filename="../qml/Editor.qml" line="40" />
         <source>%1 errors · 1 warning</source>
         <translation>%1 fejl · 1 advarsel</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" />
+        <location filename="../qml/Editor.qml" line="40" />
         <source>%1 errors · %2 warnings</source>
         <translation>%1 fejl · %2 advarsler</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="231" />
+        <location filename="../qml/Editor.qml" line="410" />
         <source>likely here</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="424" />
+        <location filename="../qml/Editor.qml" line="594" />
         <source>Preview · last good compile</source>
         <translation>Forhåndsvisning · seneste ok</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="474" />
+        <location filename="../qml/Editor.qml" line="644" />
         <source>lively</source>
         <translation>livlig</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="474" />
+        <location filename="../qml/Editor.qml" line="644" />
         <source>red = static</source>
         <translation>rød = stillestående</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="475" />
+        <location filename="../qml/Editor.qml" line="645" />
         <source>measuring…</source>
         <translation>måler…</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="479" />
+        <location filename="../qml/Editor.qml" line="649" />
         <source>Preparing…</source>
         <translation>Forbereder…</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="492" />
+        <location filename="../qml/Editor.qml" line="662" />
         <source>Channels</source>
         <translation>Kanaler</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="563" />
+        <location filename="../qml/Editor.qml" line="733" />
         <source>next error</source>
         <translation>næste fejl</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" />
+        <location filename="../qml/Editor.qml" line="733" />
         <source>next warning</source>
         <translation>næste advarsel</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="563" />
+        <location filename="../qml/Editor.qml" line="733" />
         <source>leave</source>
         <translation>forlad</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="563" />
+        <location filename="../qml/Editor.qml" line="733" />
         <source>keys</source>
         <translation>taster</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="564" />
+        <location filename="../qml/Editor.qml" line="734" />
         <source>cancel</source>
         <translation>annuller</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="563" />
+        <location filename="../qml/Editor.qml" line="733" />
         <source>jump to line</source>
         <translation>gå til linje</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="564" />
+        <location filename="../qml/Editor.qml" line="734" />
         <source>hide heatmap</source>
         <translation>skjul varmekort</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="564" />
+        <location filename="../qml/Editor.qml" line="734" />
         <source>heatmap</source>
         <translation>varmekort</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="570" />
+        <location filename="../qml/Editor.qml" line="740" />
         <source>Saves as draft</source>
         <translation>Gemmes som kladde</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="571" />
+        <location filename="../qml/Editor.qml" line="741" />
         <source>Save</source>
         <translation>Gem</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="587" />
+        <location filename="../qml/Editor.qml" line="783" />
         <source>Discard changes?</source>
         <translation>Kassér ændringer?</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="588" />
+        <location filename="../qml/Editor.qml" line="784" />
         <source>Your edits aren't saved.</source>
         <translation>Dine ændringer er ikke gemt.</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="590" />
+        <location filename="../qml/Editor.qml" line="786" />
         <source>Discard</source>
         <translation>Kassér</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="591" />
+        <location filename="../qml/Editor.qml" line="787" />
         <source>Keep editing</source>
         <translation>Fortsæt redigering</translation>
     </message>
     <message>
-        <location filename="../qml/Editor.qml" line="592" />
+        <location filename="../qml/Editor.qml" line="788" />
         <source>discard</source>
         <translation>kassér</translation>
     </message>
@@ -543,6 +543,12 @@
         <translation>Editor</translation>
     </message>
     <message>
+        <location filename="../qml/KeySheet.qml" line="49" />
+        <location filename="../qml/KeySheet.qml" line="77" />
+        <source>crt finish</source>
+        <translation>crt-finish</translation>
+    </message>
+    <message>
         <location filename="../qml/KeySheet.qml" line="51" />
         <location filename="../qml/KeySheet.qml" line="80" />
         <source>compile</source>
@@ -653,73 +659,73 @@
 <context>
     <name>Library</name>
     <message>
-        <location filename="../src/library.cpp" line="302" />
+        <location filename="../src/library.cpp" line="332" />
         <source>New shader</source>
         <translation>Ny shader</translation>
     </message>
     <message>
-        <location filename="../src/library.cpp" line="337" />
+        <location filename="../src/library.cpp" line="368" />
         <source>Removed today</source>
         <translation>Fjernet i dag</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/library.cpp" line="337" />
+        <location filename="../src/library.cpp" line="368" />
         <source>%n d ago</source>
         <translation><numerusform>Fjernet for %n dag siden</numerusform><numerusform>Fjernet for %n dage siden</numerusform></translation>
     </message>
     <message>
-        <location filename="../src/library.cpp" line="390" />
-        <location filename="../src/library.cpp" line="953" />
-        <location filename="../src/library.cpp" line="988" />
+        <location filename="../src/library.cpp" line="421" />
+        <location filename="../src/library.cpp" line="1052" />
+        <location filename="../src/library.cpp" line="1087" />
         <source>Couldn't save · %1</source>
         <translation>Kunne ikke gemme · %1</translation>
     </message>
     <message>
-        <location filename="../src/library.cpp" line="739" />
-        <location filename="../src/library.cpp" line="819" />
-        <location filename="../src/selftest.cpp" line="444" />
+        <location filename="../src/library.cpp" line="796" />
+        <location filename="../src/library.cpp" line="876" />
+        <location filename="../src/selftest.cpp" line="477" />
         <source>Moved to Trash · ctrl+z undo</source>
         <translation>Flyttet til papirkurven · ctrl+z fortryd</translation>
     </message>
     <message>
-        <location filename="../src/library.cpp" line="703" />
+        <location filename="../src/library.cpp" line="760" />
         <source>Couldn't move “%1”</source>
         <translation>Kunne ikke flytte “%1”</translation>
     </message>
     <message>
-        <location filename="../src/library.cpp" line="751" />
-        <location filename="../src/library.cpp" line="831" />
+        <location filename="../src/library.cpp" line="808" />
+        <location filename="../src/library.cpp" line="888" />
         <source>Restored “%1” · ctrl+z undo</source>
         <translation>Gendannede “%1” · ctrl+z fortryd</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/library.cpp" line="832" />
+        <location filename="../src/library.cpp" line="889" />
         <source>Restored %n shaders · ctrl+z undo</source>
         <translation><numerusform>Gendannede %n shader · ctrl+z fortryd</numerusform><numerusform>Gendannede %n shaders · ctrl+z fortryd</numerusform></translation>
     </message>
     <message>
-        <location filename="../src/library.cpp" line="950" />
-        <location filename="../src/library.cpp" line="984" />
+        <location filename="../src/library.cpp" line="1049" />
+        <location filename="../src/library.cpp" line="1083" />
         <source>Untitled</source>
         <translation>Uden navn</translation>
     </message>
     <message>
-        <location filename="../src/library.cpp" line="953" />
+        <location filename="../src/library.cpp" line="1052" />
         <source>can't write the shader folder</source>
         <translation>kan ikke skrive shader-mappen</translation>
     </message>
     <message>
-        <location filename="../src/library.cpp" line="971" />
+        <location filename="../src/library.cpp" line="1070" />
         <source>Couldn't copy %1</source>
         <translation>Kunne ikke kopiere %1</translation>
     </message>
     <message>
-        <location filename="../src/library.cpp" line="997" />
+        <location filename="../src/library.cpp" line="1096" />
         <source>Couldn't save</source>
         <translation>Kunne ikke gemme</translation>
     </message>
     <message>
-        <location filename="../src/library.cpp" line="1082" />
+        <location filename="../src/library.cpp" line="1195" />
         <source>Empty</source>
         <translation>Tom</translation>
     </message>
@@ -755,141 +761,161 @@
         <translation>Hver sin (senere)</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsSheet.qml" line="41" />
+        <location filename="../qml/SettingsSheet.qml" line="42" />
         <source>Settings</source>
         <translation>Indstillinger</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsSheet.qml" line="43" />
+        <location filename="../qml/SettingsSheet.qml" line="44" />
         <source>Screensaver on</source>
         <translation>Pauseskærm på</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/SettingsSheet.qml" line="67" />
+        <location filename="../qml/SettingsSheet.qml" line="68" />
         <source>%n monitors</source>
         <translation><numerusform>%n skærm</numerusform><numerusform>%n skærme</numerusform></translation>
     </message>
     <message>
-        <location filename="../qml/SettingsSheet.qml" line="67" />
+        <location filename="../qml/SettingsSheet.qml" line="68" />
         <source>load ×%1</source>
         <translation>belastning ×%1</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsSheet.qml" line="71" />
+        <location filename="../qml/SettingsSheet.qml" line="72" />
         <source>Cache</source>
         <translation>Cache</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsSheet.qml" line="72" />
+        <location filename="../qml/SettingsSheet.qml" line="73" />
         <source>%1 MB · compiled + previews</source>
         <translation>%1 MB · kompileret + forhåndsvisninger</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsSheet.qml" line="74" />
+        <location filename="../qml/SettingsSheet.qml" line="75" />
         <source>Clear cache</source>
         <translation>Ryd cache</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsSheet.qml" line="78" />
+        <location filename="../qml/SettingsSheet.qml" line="79" />
         <source>Rebuilt when needed.</source>
         <translation>Genopbygges efter behov.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsSheet.qml" line="80" />
+        <location filename="../qml/SettingsSheet.qml" line="81" />
         <source>Burn-in protection</source>
         <translation>Beskyttelse mod indbrænding</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsSheet.qml" line="93" />
+        <location filename="../qml/SettingsSheet.qml" line="94" />
         <source>Slow drift and dimming when fullscreen</source>
         <translation>Langsom forskydning og dæmpning i fuld skærm</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsSheet.qml" line="101" />
+        <location filename="../qml/SettingsSheet.qml" line="98" />
+        <source>CRT finish</source>
+        <translation>CRT-finish</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsSheet.qml" line="105" />
+        <source>Scanline strength in the viewer</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../qml/SettingsSheet.qml" line="107" />
+        <source>Off</source>
+        <translation>Fra</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsSheet.qml" line="130" />
         <source>move</source>
         <translation>flyt</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsSheet.qml" line="101" />
+        <location filename="../qml/SettingsSheet.qml" line="130" />
         <source>pick</source>
         <translation>vælg</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsSheet.qml" line="101" />
+        <location filename="../qml/SettingsSheet.qml" line="130" />
         <source>close</source>
         <translation>luk</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsSheet.qml" line="130" />
+        <source>adjust</source>
+        <translation type="unfinished" />
     </message>
 </context>
 <context>
     <name>ShaderCard</name>
     <message>
-        <location filename="../qml/ShaderCard.qml" line="62" />
+        <location filename="../qml/ShaderCard.qml" line="83" />
         <source>New shader</source>
         <translation>Ny shader</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderCard.qml" line="108" />
+        <location filename="../qml/ShaderCard.qml" line="229" />
         <source>Preparing…</source>
         <translation>Forbereder…</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderCard.qml" line="115" />
+        <location filename="../qml/ShaderCard.qml" line="236" />
         <source>Not compiling</source>
         <translation>Kompilerer ikke</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderCard.qml" line="115" />
+        <location filename="../qml/ShaderCard.qml" line="236" />
         <source>Can't read this shader</source>
         <translation>Kan ikke læse denne shader</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderCard.qml" line="139" />
+        <location filename="../qml/ShaderCard.qml" line="260" />
         <source>Remove</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="../qml/ShaderCard.qml" line="139" />
+        <location filename="../qml/ShaderCard.qml" line="260" />
         <source>Trash</source>
         <translation>Papirkurv</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderCard.qml" line="152" />
+        <location filename="../qml/ShaderCard.qml" line="273" />
         <source>Unstar</source>
         <translation>Fjern stjerne</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderCard.qml" line="152" />
+        <location filename="../qml/ShaderCard.qml" line="273" />
         <source>Star</source>
         <translation>Stjernemarkér</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderCard.qml" line="178" />
+        <location filename="../qml/ShaderCard.qml" line="299" />
         <source>Draft · line %1</source>
         <translation>Kladde · linje %1</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderCard.qml" line="179" />
+        <location filename="../qml/ShaderCard.qml" line="300" />
         <source>Hidden</source>
         <translation>Skjulte</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderCard.qml" line="180" />
+        <location filename="../qml/ShaderCard.qml" line="301" />
         <source>%1% · %2 fps</source>
         <translation>%1% · %2 fps</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderCard.qml" line="181" />
+        <location filename="../qml/ShaderCard.qml" line="302" />
         <source>by %1</source>
         <translation>af %1</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderCard.qml" line="231" />
+        <location filename="../qml/ShaderCard.qml" line="352" />
         <source>Edit</source>
         <translation>Rediger</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderCard.qml" line="180" />
-        <location filename="../qml/ShaderCard.qml" line="182" />
+        <location filename="../qml/ShaderCard.qml" line="301" />
+        <location filename="../qml/ShaderCard.qml" line="303" />
         <source>lively</source>
         <translation>livlig</translation>
     </message>
@@ -897,291 +923,291 @@
 <context>
     <name>ShaderList</name>
     <message>
-        <location filename="../qml/ShaderList.qml" line="71" />
+        <location filename="../qml/ShaderList.qml" line="94" />
         <source>Delete forever?</source>
         <translation>Slet permanent?</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/ShaderList.qml" line="87" />
-        <location filename="../qml/ShaderList.qml" line="111" />
+        <location filename="../qml/ShaderList.qml" line="110" />
+        <location filename="../qml/ShaderList.qml" line="134" />
         <source>Permanently delete %n shaders?</source>
         <translation><numerusform>Slet %n shader permanent?</numerusform><numerusform>Slet %n shaders permanent?</numerusform></translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="119" />
-        <location filename="../qml/ShaderList.qml" line="394" />
+        <location filename="../qml/ShaderList.qml" line="142" />
+        <location filename="../qml/ShaderList.qml" line="450" />
         <source>Restore</source>
         <translation>Gendan</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="71" />
-        <location filename="../qml/ShaderList.qml" line="120" />
-        <location filename="../qml/ShaderList.qml" line="395" />
+        <location filename="../qml/ShaderList.qml" line="94" />
+        <location filename="../qml/ShaderList.qml" line="143" />
+        <location filename="../qml/ShaderList.qml" line="451" />
         <source>Delete forever</source>
         <translation>Slet permanent</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="71" />
+        <location filename="../qml/ShaderList.qml" line="94" />
         <source>This can't be undone.</source>
         <translation>Det kan ikke fortrydes.</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="71" />
+        <location filename="../qml/ShaderList.qml" line="94" />
         <source>delete</source>
         <translation>slet</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="72" />
+        <location filename="../qml/ShaderList.qml" line="95" />
         <source>Move to Trash?</source>
         <translation>Flyt til papirkurven?</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="72" />
+        <location filename="../qml/ShaderList.qml" line="95" />
         <source>You can restore it from there.</source>
         <translation>Du kan gendanne den derfra.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/ShaderList.qml" line="76" />
+        <location filename="../qml/ShaderList.qml" line="99" />
         <source>%n shaders will be moved to the Trash.</source>
         <translation><numerusform>%n shader flyttes til papirkurven.</numerusform><numerusform>%n shaders flyttes til papirkurven.</numerusform></translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="81" />
+        <location filename="../qml/ShaderList.qml" line="104" />
         <source>“%1” will be moved to the Trash.</source>
         <translation>“%1” flyttes til papirkurven.</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="107" />
+        <location filename="../qml/ShaderList.qml" line="130" />
         <source>Permanently delete “%1”?</source>
         <translation>Slet “%1” permanent?</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="122" />
+        <location filename="../qml/ShaderList.qml" line="145" />
         <source>Open</source>
         <translation>Åbn</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="123" />
+        <location filename="../qml/ShaderList.qml" line="146" />
         <source>Edit</source>
         <translation>Rediger</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="124" />
+        <location filename="../qml/ShaderList.qml" line="147" />
         <source>Unstar</source>
         <translation>Fjern stjerne</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="124" />
+        <location filename="../qml/ShaderList.qml" line="147" />
         <source>Star</source>
         <translation>Stjernemarkér</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="125" />
-        <location filename="../qml/ShaderList.qml" line="392" />
+        <location filename="../qml/ShaderList.qml" line="148" />
+        <location filename="../qml/ShaderList.qml" line="448" />
         <source>Unhide</source>
         <translation>Vis igen</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="125" />
-        <location filename="../qml/ShaderList.qml" line="392" />
+        <location filename="../qml/ShaderList.qml" line="148" />
+        <location filename="../qml/ShaderList.qml" line="448" />
         <source>Hide</source>
         <translation>Skjul</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="126" />
+        <location filename="../qml/ShaderList.qml" line="149" />
         <source>Deselect</source>
         <translation>Fravælg</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="126" />
+        <location filename="../qml/ShaderList.qml" line="149" />
         <source>Select</source>
         <translation>Vælg</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="72" />
-        <location filename="../qml/ShaderList.qml" line="128" />
+        <location filename="../qml/ShaderList.qml" line="95" />
+        <location filename="../qml/ShaderList.qml" line="151" />
         <source>Move to Trash</source>
         <translation>Flyt til papirkurv</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="182" />
+        <location filename="../qml/ShaderList.qml" line="205" />
         <source>%1 of %2 selected</source>
         <translation>%1 af %2 valgt</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/ShaderList.qml" line="183" />
+        <location filename="../qml/ShaderList.qml" line="206" />
         <source>%n starred</source>
         <translation><numerusform>%n stjernemarkeret</numerusform><numerusform>%n stjernemarkerede</numerusform></translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/ShaderList.qml" line="184" />
+        <location filename="../qml/ShaderList.qml" line="207" />
         <source>%n hidden</source>
         <translation><numerusform>%n skjult</numerusform><numerusform>%n skjulte</numerusform></translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/ShaderList.qml" line="185" />
+        <location filename="../qml/ShaderList.qml" line="208" />
         <source>%n in trash</source>
         <translation><numerusform>%n i papirkurven</numerusform><numerusform>%n i papirkurven</numerusform></translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/ShaderList.qml" line="186" />
-        <location filename="../src/selftest.cpp" line="448" />
-        <location filename="../src/selftest.cpp" line="449" />
+        <location filename="../qml/ShaderList.qml" line="209" />
+        <location filename="../src/selftest.cpp" line="481" />
+        <location filename="../src/selftest.cpp" line="482" />
         <source>%n shaders</source>
         <translation><numerusform>%n shader</numerusform><numerusform>%n shaders</numerusform></translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="181" />
-        <location filename="../qml/ShaderList.qml" line="187" />
+        <location filename="../qml/ShaderList.qml" line="204" />
+        <location filename="../qml/ShaderList.qml" line="210" />
         <source>preparing %1</source>
         <translation>forbereder %1</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="197" />
+        <location filename="../qml/ShaderList.qml" line="220" />
         <source>All</source>
         <translation>Alle</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="197" />
+        <location filename="../qml/ShaderList.qml" line="220" />
         <source>Starred</source>
         <translation>Stjernemarkerede</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="197" />
+        <location filename="../qml/ShaderList.qml" line="220" />
         <source>Hidden</source>
         <translation>Skjulte</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="197" />
-        <location filename="../qml/ShaderList.qml" line="393" />
+        <location filename="../qml/ShaderList.qml" line="220" />
+        <location filename="../qml/ShaderList.qml" line="449" />
         <source>Trash</source>
         <translation>Papirkurv</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="230" />
+        <location filename="../qml/ShaderList.qml" line="253" />
         <source>No shaders yet</source>
         <translation>Ingen shaders endnu</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="388" />
+        <location filename="../qml/ShaderList.qml" line="444" />
         <source>%1 selected</source>
         <translation>%1 valgt</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="405" />
-        <location filename="../src/selftest.cpp" line="445" />
+        <location filename="../qml/ShaderList.qml" line="461" />
+        <location filename="../src/selftest.cpp" line="478" />
         <source>Empty Trash</source>
         <translation>Tøm papirkurv</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="422" />
-        <location filename="../qml/ShaderList.qml" line="425" />
+        <location filename="../qml/ShaderList.qml" line="478" />
+        <location filename="../qml/ShaderList.qml" line="481" />
         <source>restore</source>
         <translation>gendan</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="422" />
-        <location filename="../qml/ShaderList.qml" line="425" />
+        <location filename="../qml/ShaderList.qml" line="478" />
+        <location filename="../qml/ShaderList.qml" line="481" />
         <source>delete forever</source>
         <translation>slet permanent</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="424" />
+        <location filename="../qml/ShaderList.qml" line="480" />
         <source>unhide</source>
         <translation>vis igen</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="424" />
+        <location filename="../qml/ShaderList.qml" line="480" />
         <source>hide</source>
         <translation>skjul</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="72" />
-        <location filename="../qml/ShaderList.qml" line="424" />
+        <location filename="../qml/ShaderList.qml" line="95" />
+        <location filename="../qml/ShaderList.qml" line="480" />
         <source>trash</source>
         <translation>papirkurv</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="334" />
+        <location filename="../qml/ShaderList.qml" line="390" />
         <source>nothing starred yet</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="335" />
+        <location filename="../qml/ShaderList.qml" line="391" />
         <source>nothing hidden</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="335" />
+        <location filename="../qml/ShaderList.qml" line="391" />
         <source>trash is empty</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="336" />
+        <location filename="../qml/ShaderList.qml" line="392" />
         <source>just chillin'</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="337" />
+        <location filename="../qml/ShaderList.qml" line="393" />
         <source>star a shader</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="338" />
+        <location filename="../qml/ShaderList.qml" line="394" />
         <source>hide a shader</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="425" />
-        <location filename="../qml/ShaderList.qml" line="426" />
+        <location filename="../qml/ShaderList.qml" line="481" />
+        <location filename="../qml/ShaderList.qml" line="482" />
         <source>navigate</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="425" />
-        <location filename="../qml/ShaderList.qml" line="426" />
+        <location filename="../qml/ShaderList.qml" line="481" />
+        <location filename="../qml/ShaderList.qml" line="482" />
         <source>switch tabs</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="425" />
+        <location filename="../qml/ShaderList.qml" line="481" />
         <source>go to Empty Trash</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="426" />
+        <location filename="../qml/ShaderList.qml" line="482" />
         <source>run</source>
         <translation type="unfinished" />
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="423" />
+        <location filename="../qml/ShaderList.qml" line="479" />
         <source>star</source>
         <translation>stjerne</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="423" />
+        <location filename="../qml/ShaderList.qml" line="479" />
         <source>toggle</source>
         <translation>skift</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="422" />
-        <location filename="../qml/ShaderList.qml" line="423" />
+        <location filename="../qml/ShaderList.qml" line="478" />
+        <location filename="../qml/ShaderList.qml" line="479" />
         <source>extend</source>
         <translation>udvid</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="422" />
-        <location filename="../qml/ShaderList.qml" line="424" />
+        <location filename="../qml/ShaderList.qml" line="478" />
+        <location filename="../qml/ShaderList.qml" line="480" />
         <source>clear</source>
         <translation>ryd</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="426" />
+        <location filename="../qml/ShaderList.qml" line="482" />
         <source>edit</source>
         <translation>rediger</translation>
     </message>
     <message>
-        <location filename="../qml/ShaderList.qml" line="436" />
+        <location filename="../qml/ShaderList.qml" line="492" />
         <source>all keys</source>
         <translation>alle taster</translation>
     </message>
@@ -1217,93 +1243,109 @@
 <context>
     <name>Viewer</name>
     <message>
-        <location filename="../qml/Viewer.qml" line="146" />
+        <location filename="../qml/Viewer.qml" line="159" />
         <source>by %1</source>
         <translation>af %1</translation>
     </message>
     <message>
-        <location filename="../qml/Viewer.qml" line="303" />
+        <location filename="../qml/Viewer.qml" line="312" />
         <source>close</source>
         <translation>luk</translation>
     </message>
     <message>
-        <location filename="../qml/Viewer.qml" line="226" />
-        <location filename="../src/selftest.cpp" line="1921" />
+        <location filename="../qml/Viewer.qml" line="234" />
+        <location filename="../src/selftest.cpp" line="2539" />
         <source>Quality</source>
         <translation>Kvalitet</translation>
     </message>
     <message>
-        <location filename="../qml/Viewer.qml" line="226" />
+        <location filename="../qml/Viewer.qml" line="234" />
         <source>FPS</source>
         <translation>FPS</translation>
     </message>
     <message>
-        <location filename="../qml/Viewer.qml" line="227" />
+        <location filename="../qml/Viewer.qml" line="236" />
         <source>Auto-adapt</source>
         <translation>Auto-tilpasning</translation>
     </message>
     <message>
-        <location filename="../qml/Viewer.qml" line="331" />
+        <location filename="../qml/Viewer.qml" line="340" />
+        <location filename="../qml/Viewer.qml" line="352" />
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
     <message>
-        <location filename="../qml/Viewer.qml" line="148" />
-        <location filename="../qml/Viewer.qml" line="181" />
+        <location filename="../qml/Viewer.qml" line="137" />
+        <location filename="../qml/Viewer.qml" line="161" />
         <source>quality</source>
         <translation>kvalitet</translation>
     </message>
     <message>
-        <location filename="../qml/Viewer.qml" line="150" />
+        <location filename="../qml/Viewer.qml" line="163" />
         <source>lively</source>
         <translation>livlig</translation>
     </message>
     <message>
-        <location filename="../qml/Viewer.qml" line="181" />
+        <location filename="../qml/Viewer.qml" line="137" />
         <source>fps</source>
         <translation>fps</translation>
     </message>
     <message>
-        <location filename="../qml/Viewer.qml" line="296" />
+        <location filename="../qml/Viewer.qml" line="235" />
+        <source>CRT finish</source>
+        <translation>CRT-finish</translation>
+    </message>
+    <message>
+        <location filename="../qml/Viewer.qml" line="305" />
         <source>Paused</source>
         <translation>Sat på pause</translation>
     </message>
     <message>
-        <location filename="../qml/Viewer.qml" line="297" />
-        <location filename="../src/selftest.cpp" line="446" />
+        <location filename="../qml/Viewer.qml" line="306" />
+        <location filename="../src/selftest.cpp" line="479" />
         <source>This shader is too heavy here. Try lower quality?</source>
         <translation>Denne shader er for tung her. Prøv lavere kvalitet?</translation>
     </message>
     <message>
-        <location filename="../qml/Viewer.qml" line="305" />
+        <location filename="../qml/Viewer.qml" line="314" />
         <source>Try %1%</source>
         <translation>Prøv %1%</translation>
     </message>
     <message>
-        <location filename="../qml/Viewer.qml" line="149" />
-        <location filename="../qml/Viewer.qml" line="336" />
+        <location filename="../qml/Viewer.qml" line="162" />
+        <location filename="../qml/Viewer.qml" line="345" />
         <source>%1 fps</source>
         <translation>%1 fps</translation>
     </message>
     <message>
-        <location filename="../qml/Viewer.qml" line="180" />
-        <location filename="../qml/Viewer.qml" line="181" />
+        <location filename="../qml/Viewer.qml" line="137" />
+        <location filename="../qml/Viewer.qml" line="193" />
         <source>keys</source>
         <translation>taster</translation>
     </message>
     <message>
-        <location filename="../qml/Viewer.qml" line="180" />
-        <location filename="../qml/Viewer.qml" line="181" />
+        <location filename="../qml/Viewer.qml" line="137" />
+        <location filename="../qml/Viewer.qml" line="193" />
         <source>back</source>
         <translation>tilbage</translation>
     </message>
     <message>
-        <location filename="../qml/Viewer.qml" line="340" />
+        <location filename="../qml/Viewer.qml" line="137" />
+        <source>crt</source>
+        <translation>crt</translation>
+    </message>
+    <message>
+        <location filename="../qml/Viewer.qml" line="352" />
+        <source>Off</source>
+        <translation>Fra</translation>
+    </message>
+    <message>
+        <location filename="../qml/Viewer.qml" line="356" />
         <source>auto-adapt on</source>
         <translation>auto-tilpasning til</translation>
     </message>
     <message>
-        <location filename="../qml/Viewer.qml" line="340" />
+        <location filename="../qml/Viewer.qml" line="356" />
         <source>auto-adapt off</source>
         <translation>auto-tilpasning fra</translation>
     </message>
