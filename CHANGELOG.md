@@ -8,6 +8,7 @@
 - Build: Shady no longer uses Qt's private Gui headers, so a Qt minor-version bump on Arch won't crash an already-installed binary. The startup line still names your GPU (OpenGL renderer string, or the Vulkan device name when built with Vulkan headers, looked up through the public QVulkanInstance::getInstanceProcAddr rather than QVulkanFunctions, which is private-versioned in Qt 6.12). QML is precompiled to bytecode only, so no Qt private API is linked at all and the binary is about 1.6 MB smaller.
 - Editor: opening a short shader after scrolling a long one (over 10 000 characters) no longer leaves its top lines blank. Qt 6.12 draws only the visible lines of a long text and lost the ones above when the text was replaced; the editor now always draws the whole shader.
 - Editor: Home and ← from the end of a long line scroll all the way back to the left, with the cursor clear of the line numbers.
+- Editor: the text (I-beam) pointer over the whole code pane and over every field including its padding; the line numbers keep the arrow. Clicking below the last line puts the cursor there.
 
 ## 0.3.0
 

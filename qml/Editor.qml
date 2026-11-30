@@ -231,6 +231,16 @@ FocusScope {
                     if (x < contentX + left) contentX = Math.max(0, x - left)
                     else if (x + w + 16 > contentX + width) contentX = Math.min(maxX, x + w + 16 - width)
                 }
+                // I-beam over the whole code pane (also below the last line); the gutter keeps the arrow.
+                HoverHandler { objectName: "codeIBeam"; cursorShape: Qt.IBeamCursor }
+                // A click below the last line puts the cursor there, like any code editor.
+                TapHandler {
+                    onTapped: (pt) => {
+                        code.forceActiveFocus()
+                        const p = code.mapFromItem(null, pt.scenePosition.x, pt.scenePosition.y)
+                        code.cursorPosition = code.positionAt(p.x, p.y)
+                    }
+                }
                 WheelHandler {
                     acceptedModifiers: Qt.ShiftModifier
                     onWheel: (ev) => {
@@ -307,6 +317,7 @@ FocusScope {
                 anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: 1 }
                 width: 34
                 clip: true
+                HoverHandler { objectName: "gutterArrow"; cursorShape: Qt.ArrowCursor } // on top of the code's I-beam
                 Rectangle { anchors.fill: parent; color: ui.bg2 }
                 Column {
                     id: gutter

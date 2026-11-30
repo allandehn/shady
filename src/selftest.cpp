@@ -1955,6 +1955,28 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
             check(cx2 >= gutter->width() && cx2 < flick->width(),
                   QString("cursor near column 0 stays visible right of the gutter (at %1, gutter %2)").arg(cx2).arg(gutter->width()));
         }
+
+        // Pointer shapes: I-beam over the code (also below the text) and over fields; arrow on the
+        // gutter. Offscreen has no real cursor, so check which hover handler is hovered and its shape.
+        if (flick && gutter) {
+            auto *ib = editor->findChild<QObject *>("codeIBeam");
+            auto *ga = editor->findChild<QObject *>("gutterArrow");
+            auto *nameIn = nameF ? nameF->property("input").value<QQuickItem *>() : nullptr;
+            auto *fb = nameF ? nameF->findChild<QObject *>("fieldIBeam") : nullptr;
+            auto at = [&](QQuickItem *it, QPointF local) { mouse(win, it->mapToScene(local), QEvent::MouseMove); waitFor([] { return false; }, 30); };
+            auto hov = [](QObject *h) { return h && h->property("hovered").toBool(); };
+            at(flick, QPointF(flick->width() / 2, 20));
+            const bool onCode = hov(ib) && !hov(ga);
+            at(gutter, QPointF(gutter->width() / 2, 20));
+            const bool onGutter = hov(ga);
+            bool onPad = false;
+            if (nameIn) { at(nameIn->parentItem(), QPointF(3, 10)); onPad = hov(fb); }
+            check(onCode && onGutter && onPad && ib->property("cursorShape").toInt() == Qt::IBeamCursor
+                  && ga->property("cursorShape").toInt() == Qt::ArrowCursor && fb->property("cursorShape").toInt() == Qt::IBeamCursor,
+                  QString("pointer: I-beam over the code (%1) and a field's padding (%2), arrow on the gutter (%3)")
+                      .arg(onCode).arg(onPad).arg(onGutter));
+            mouse(win, QPointF(1, 1), QEvent::MouseMove); // park the pointer out of the way
+        }
     }
     // Burn-in heatmap (ctrl+h) and liveliness of real shaders in the editor preview.
     {
