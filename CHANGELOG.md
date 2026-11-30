@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Editor: after a compile, the first error (or warning) line is scrolled into view, with a little room around it, without moving the cursor. Warnings from glslang are listed after the errors, with a yellow (`color3`) 2 px bar, gutter and faint tint; a line with both keeps the red error mark. Long lines can be scrolled sideways; the gutter and the bars stay put.
+
 ## 0.3.0
 
 - CRT finish: a 0–100% slider in Settings (`,` → CRT finish, ←/→ to adjust) instead of on/off. Scanlines, a pixel-snapped aperture grille and glow, viewer only, no extra cost at 0%; 100% is loud on purpose. An old `crt = true` becomes 50%; `SHADY_CRT=0–100` overrides it for one run.

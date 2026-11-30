@@ -964,10 +964,11 @@ void Library::compileDraft(const QString &code, const QVariantList &channels)
     QString t;
     for (int c = 0; c < 4; ++c)
         t += c < channels.size() && Textures::is3d(channels[c].toMap().value("source").toString()) ? u'3' : u'2';
-    const QString cached = m_compiler.cachedPath(code, t);
-    if (!cached.isEmpty()) {
-        QMetaObject::invokeMethod(this, [this, cached, code, t] { emit draftCompiled(true, QUrl::fromLocalFile(cached), 0, {}, code, t, {}); },
-                                  Qt::QueuedConnection);
+    CompileResult cached;
+    if (m_compiler.loadCached(code, t, cached)) {
+        QMetaObject::invokeMethod(this, [this, cached] {
+            emit draftCompiled(true, QUrl::fromLocalFile(cached.qsbPath), 0, {}, cached.user, cached.types, cached.errors);
+        }, Qt::QueuedConnection);
         return;
     }
     m_compiler.enqueue(m_draftId, code, t);

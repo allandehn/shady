@@ -181,6 +181,46 @@
         <translation>%1 fejl · første i linje %2</translation>
     </message>
     <message>
+        <location filename="../qml/Editor.qml" />
+        <source>1 warning</source>
+        <translation>1 advarsel</translation>
+    </message>
+    <message>
+        <location filename="../qml/Editor.qml" />
+        <source>%1 warnings</source>
+        <translation>%1 advarsler</translation>
+    </message>
+    <message>
+        <location filename="../qml/Editor.qml" />
+        <source>1 warning · line %1</source>
+        <translation>1 advarsel · linje %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/Editor.qml" />
+        <source>%1 warnings · first at line %2</source>
+        <translation>%1 advarsler · første i linje %2</translation>
+    </message>
+    <message>
+        <location filename="../qml/Editor.qml" />
+        <source>1 error · 1 warning</source>
+        <translation>1 fejl · 1 advarsel</translation>
+    </message>
+    <message>
+        <location filename="../qml/Editor.qml" />
+        <source>1 error · %1 warnings</source>
+        <translation>1 fejl · %1 advarsler</translation>
+    </message>
+    <message>
+        <location filename="../qml/Editor.qml" />
+        <source>%1 errors · 1 warning</source>
+        <translation>%1 fejl · 1 advarsel</translation>
+    </message>
+    <message>
+        <location filename="../qml/Editor.qml" />
+        <source>%1 errors · %2 warnings</source>
+        <translation>%1 fejl · %2 advarsler</translation>
+    </message>
+    <message>
         <location filename="../qml/Editor.qml" line="231" />
         <source>likely here</source>
         <translation type="unfinished" />
@@ -219,6 +259,11 @@
         <location filename="../qml/Editor.qml" line="563" />
         <source>next error</source>
         <translation>næste fejl</translation>
+    </message>
+    <message>
+        <location filename="../qml/Editor.qml" />
+        <source>next warning</source>
+        <translation>næste advarsel</translation>
     </message>
     <message>
         <location filename="../qml/Editor.qml" line="563" />

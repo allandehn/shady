@@ -9,6 +9,9 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 
 static const char kWrapperVersion[] = "shady-wrap-2";
 
@@ -137,35 +140,55 @@ QString Compiler::cachedPath(const QString &user, const QString &types) const
 CompileResult Compiler::parseErrors(const QString &log, int prefixLines)
 {
     CompileResult r;
-    // glslang: "ERROR: <file>:LINE: 'tok' : message", one per line; keep them all.
-    static const QRegularExpression re(QStringLiteral("ERROR:\\s*[^:\\n]*:(\\d+):\\s*([^\\n]*)"));
+    // glslang/qsb: "ERROR: <file>:LINE: ..." or "WARNING: <file>:LINE: ...";
+    // qsb may prefix a line ("Shader baking failed: WARNING: :1: ...").
+    static const QRegularExpression re(QStringLiteral("(ERROR|WARNING):\\s*[^:\\n]*:(\\d+):\\s*([^\\n]*)"));
     static const QRegularExpression empty(QStringLiteral("^''\\s*:\\s*"));
     QSet<QString> seen;
+    QVariantList errors, warnings;
     for (auto it = re.globalMatch(log); it.hasNext();) {
         const auto m = it.next();
-        int line = m.captured(1).toInt();
+        const bool warn = m.captured(1) == QLatin1String("WARNING");
+        int line = m.captured(2).toInt();
         // With #line 1 the number is already the user's; guard against
         // errors inside the hidden wrapper.
         if (line > 100000) line -= prefixLines;
         line = std::max(line, 0);
         // "'' :  syntax error, ..." -> "syntax error, ..."; "'foo' : undeclared" keeps the name.
-        QString t = m.captured(2).trimmed();
-        t.remove(empty);
-        t = t.simplified();
-        if (t == QLatin1String("compilation terminated")) continue;
-        if (t.isEmpty() || seen.contains(QString::number(line) + t)) continue;
-        seen.insert(QString::number(line) + t);
-        r.errors << QVariantMap{{QStringLiteral("line"), line}, {QStringLiteral("text"), t}};
+        QString msg = m.captured(3).trimmed();
+        msg.remove(empty);
+        msg = msg.simplified();
+        if (msg == QLatin1String("compilation terminated")) continue;
+        const QString key = QString::number(line) + (warn ? QLatin1Char('W') : QLatin1Char('E')) + msg;
+        if (msg.isEmpty() || seen.contains(key)) continue;
+        seen.insert(key);
+        const QVariantMap item{{QStringLiteral("line"), line},
+                               {QStringLiteral("text"), msg},
+                               {QStringLiteral("severity"), warn ? QStringLiteral("warning") : QStringLiteral("error")}};
+        (warn ? warnings : errors) << item;
     }
+    r.errors = errors;
+    r.errors.append(warnings);
     if (r.errors.isEmpty()) {
-        QString t = log.trimmed().section(u'\n', 0, 0);
-        if (t.isEmpty()) t = QStringLiteral("Couldn't compile");
-        r.errors << QVariantMap{{QStringLiteral("line"), 0}, {QStringLiteral("text"), t}};
+        // A clean glslang log is just the filename — not a failure. Only invent
+        // a line-0 error when the log actually says something went wrong.
+        const bool failed = log.contains(QLatin1String("ERROR"))
+                         || log.contains(QLatin1String("Shader baking failed"), Qt::CaseInsensitive)
+                         || log.contains(QLatin1String("compilation errors"));
+        if (!failed) return r;
+        QString msg = log.trimmed().section(u'\n', 0, 0);
+        if (msg.isEmpty()) msg = QStringLiteral("Couldn't compile");
+        r.errors << QVariantMap{{QStringLiteral("line"), 0},
+                                {QStringLiteral("text"), msg},
+                                {QStringLiteral("severity"), QStringLiteral("error")}};
     }
-    r.errorLine = r.errors.first().toMap().value(QStringLiteral("line")).toInt();
-    r.errorText = r.errors.first().toMap().value(QStringLiteral("text")).toString();
+    if (!errors.isEmpty()) {
+        r.errorLine = errors.first().toMap().value(QStringLiteral("line")).toInt();
+        r.errorText = errors.first().toMap().value(QStringLiteral("text")).toString();
+    }
     return r;
 }
+
 
 // Lines (1-based) whose code, comments stripped, matches `re`.
 static QVariantList linesMatching(const QStringList &lines, const QRegularExpression &re,
@@ -225,7 +248,7 @@ void Compiler::locateUnknown(CompileResult &r, const QString &user)
 // Qt's built-in glslang stops at the first error. When glslangValidator is installed
 // (Arch: glslang, a required dependency), re-run it with cascading errors to list every error.
 // Fallback if it is somehow missing at runtime: qsb's single error.
-static CompileResult withAllErrors(CompileResult r, const QString &in, int prefixLines)
+static QString glslangTool()
 {
     static const QString tool = [] {
         for (const char *n : {"glslangValidator", "glslang"}) {
@@ -234,15 +257,94 @@ static CompileResult withAllErrors(CompileResult r, const QString &in, int prefi
         }
         return QString();
     }();
+    return tool;
+}
+
+static CompileResult glslangResult(const QString &in, int prefixLines)
+{
+    CompileResult r;
+    const QString tool = glslangTool();
     if (tool.isEmpty() || qEnvironmentVariableIsSet("SHADY_NO_GLSLANG")) return r;
     QProcess g;
     g.setProcessChannelMode(QProcess::MergedChannels);
     g.start(tool, {QStringLiteral("-C"), QStringLiteral("-V"), QStringLiteral("-S"), QStringLiteral("frag"),
                    QStringLiteral("-o"), QStringLiteral("/dev/null"), in});
     if (!g.waitForFinished(5000)) { g.kill(); g.waitForFinished(500); return r; }
-    const CompileResult all = Compiler::parseErrors(QString::fromUtf8(g.readAll()), prefixLines);
-    if (all.errors.size() > r.errors.size()) { r.errors = all.errors; r.errorLine = all.errorLine; r.errorText = all.errorText; }
-    return r;
+    return Compiler::parseErrors(QString::fromUtf8(g.readAll()), prefixLines);
+}
+
+static void splitSeverity(const QVariantList &all, QVariantList *errors, QVariantList *warnings)
+{
+    for (const QVariant &v : all) {
+        if (v.toMap().value(QStringLiteral("severity")).toString() == QLatin1String("warning"))
+            *warnings << v;
+        else
+            *errors << v;
+    }
+}
+
+// One glslang pass (cheap next to qsb): on failure, list every error (qsb stops
+// at the first) plus warnings; on success, attach warnings without a second qsb.
+static void applyGlslang(CompileResult &r, const QString &in, int prefixLines)
+{
+    if (glslangTool().isEmpty() || qEnvironmentVariableIsSet("SHADY_NO_GLSLANG")) return;
+    const CompileResult all = glslangResult(in, prefixLines);
+    QVariantList gErr, gWarn;
+    splitSeverity(all.errors, &gErr, &gWarn);
+    if (r.ok) {
+        r.errors = gWarn;
+        r.errorLine = 0;
+        r.errorText.clear();
+        return;
+    }
+    QVariantList qErr, qWarn;
+    splitSeverity(r.errors, &qErr, &qWarn);
+    const QVariantList errs = gErr.size() > qErr.size() ? gErr : qErr;
+    const QVariantList warns = !gWarn.isEmpty() ? gWarn : qWarn;
+    r.errors = errs;
+    r.errors.append(warns);
+    if (!errs.isEmpty()) {
+        r.errorLine = errs.first().toMap().value(QStringLiteral("line")).toInt();
+        r.errorText = errs.first().toMap().value(QStringLiteral("text")).toString();
+    }
+}
+
+static QString diagPathFor(const QString &qsb)
+{
+    return qsb + QStringLiteral(".diag");
+}
+
+static void writeDiag(const QString &qsb, const QVariantList &items)
+{
+    QJsonArray a;
+    for (const QVariant &v : items) {
+        const QVariantMap m = v.toMap();
+        a.append(QJsonObject{
+            {QStringLiteral("line"), m.value(QStringLiteral("line")).toInt()},
+            {QStringLiteral("text"), m.value(QStringLiteral("text")).toString()},
+            {QStringLiteral("severity"), m.value(QStringLiteral("severity")).toString()},
+        });
+    }
+    QSaveFile f(diagPathFor(qsb));
+    if (f.open(QIODevice::WriteOnly)) {
+        f.write(QJsonDocument(a).toJson(QJsonDocument::Compact));
+        f.commit();
+    }
+}
+
+static QVariantList readDiag(const QString &qsb)
+{
+    QFile f(diagPathFor(qsb));
+    if (!f.open(QIODevice::ReadOnly)) return {};
+    const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
+    QVariantList out;
+    for (const QJsonValue &v : doc.array()) {
+        const QJsonObject o = v.toObject();
+        out << QVariantMap{{QStringLiteral("line"), o.value(QStringLiteral("line")).toInt()},
+                           {QStringLiteral("text"), o.value(QStringLiteral("text")).toString()},
+                           {QStringLiteral("severity"), o.value(QStringLiteral("severity")).toString()}};
+    }
+    return out;
 }
 
 static QStringList qsbArgs(const QString &in, const QString &out)
@@ -282,7 +384,8 @@ CompileResult Compiler::compileSync(const QString &user, const QString &types)
     p.start(qsbTool(), qsbArgs(in, out + QStringLiteral(".tmp")));
     CompileResult r;
     if (!p.waitForFinished(30000) || p.exitStatus() != QProcess::NormalExit || p.exitCode() != 0) {
-        r = withAllErrors(parseErrors(QString::fromUtf8(p.readAll()), prefix), in, prefix);
+        r = parseErrors(QString::fromUtf8(p.readAll()), prefix);
+        applyGlslang(r, in, prefix);
         locateUnknown(r, user);
         QFile::remove(out + QStringLiteral(".tmp"));
     } else {
@@ -290,6 +393,8 @@ CompileResult Compiler::compileSync(const QString &user, const QString &types)
         QFile::rename(out + QStringLiteral(".tmp"), out);
         r.ok = true;
         r.qsbPath = out;
+        applyGlslang(r, in, prefix);
+        writeDiag(out, r.errors);
     }
     QFile::remove(in);
     return r;
@@ -328,8 +433,11 @@ void Compiler::next()
             QFile::rename(out + QStringLiteral(".tmp"), out);
             r.ok = true;
             r.qsbPath = out;
+            applyGlslang(r, in, prefix);
+            writeDiag(out, r.errors);
         } else {
-            r = withAllErrors(parseErrors(QString::fromUtf8(m_proc->readAll()), prefix), in, prefix);
+            r = parseErrors(QString::fromUtf8(m_proc->readAll()), prefix);
+            applyGlslang(r, in, prefix);
             locateUnknown(r, m_current.user);
             QFile::remove(out + QStringLiteral(".tmp"));
         }
@@ -350,4 +458,29 @@ void Compiler::next()
         if (e == QProcess::FailedToStart) done(false);
     });
     m_proc->start(qsbTool(), qsbArgs(in, out + QStringLiteral(".tmp")));
+}
+
+bool Compiler::loadCached(const QString &user, const QString &types, CompileResult &r)
+{
+    const QString qsb = cachedPath(user, types);
+    if (qsb.isEmpty()) return false;
+    r = {};
+    r.ok = true;
+    r.qsbPath = qsb;
+    r.user = user;
+    r.types = types;
+    const QString diag = diagPathFor(qsb);
+    if (QFileInfo::exists(diag)) {
+        r.errors = readDiag(qsb);
+        return true;
+    }
+    // Older cache: one glslang pass, then write the sidecar so the next hit is free.
+    int prefix = 0;
+    const QString src = wrap(user, &prefix, types);
+    const QString in = qsb + QStringLiteral(".frag");
+    if (!writeSource(in, src)) return true;
+    applyGlslang(r, in, prefix);
+    writeDiag(qsb, r.errors);
+    QFile::remove(in);
+    return true;
 }

@@ -25,11 +25,26 @@ FocusScope {
     property bool lastOk: false
     property int errorLine: 0
     property string errorText: ""
-    property var errors: []          // every error from the last compile: {line, text}
-    property bool errorsOpen: true   // the errors pane; starts collapsed when there's one error
+    property var errors: []          // last compile: {line, text, severity}; errors first, then warnings
+    property bool errorsOpen: true   // the errors pane; starts collapsed when there's one item
+    function isError(x) { return !x.severity || x.severity === "error" }
+    function isWarning(x) { return x.severity === "warning" }
+    readonly property var errorItems: errors.filter(isError)
+    readonly property var warningItems: errors.filter(isWarning)
     readonly property string errorSummary: {
-        const n = errors.length, l = n ? errors[0].line : 0
-        const g = n && l === 0 && errors[0].likely && errors[0].likely.length ? errors[0].likely[0] : 0
+        const errs = errorItems, warns = warningItems
+        const ne = errs.length, nw = warns.length
+        if (ne && nw)
+            return ne === 1
+                ? (nw === 1 ? qsTr("1 error · 1 warning") : qsTr("1 error · %1 warnings").arg(nw))
+                : (nw === 1 ? qsTr("%1 errors · 1 warning").arg(ne) : qsTr("%1 errors · %2 warnings").arg(ne).arg(nw))
+        if (nw) {
+            const l = warns[0].line
+            if (nw === 1) return l > 0 ? qsTr("1 warning · line %1").arg(l) : qsTr("1 warning")
+            return l > 0 ? qsTr("%1 warnings · first at line %2").arg(nw).arg(l) : qsTr("%1 warnings").arg(nw)
+        }
+        const n = ne, l = n ? errs[0].line : 0
+        const g = n && l === 0 && errs[0].likely && errs[0].likely.length ? errs[0].likely[0] : 0
         if (n === 1) return l > 0 ? qsTr("1 error · line %1").arg(l) : g > 0 ? qsTr("1 error · likely line %1").arg(g) : qsTr("1 error")
         return l > 0 ? qsTr("%1 errors · first at line %2").arg(n).arg(l) : qsTr("%1 errors").arg(n)
     }
@@ -39,15 +54,16 @@ FocusScope {
     }
     readonly property int focusedLine: errList.activeFocus && errors[errList.currentIndex] && upToDate
                                        ? errors[errList.currentIndex].line : 0
-    // Scroll the code to the focused error's line; the cursor only moves on ↵.
-    onFocusedLineChanged: if (focusedLine > 0) {
-        const y = code.y + lineY(focusedLine)
-        flick.ensureVisible(Qt.rect(0, y, 1, code.lineH))
-    }
+    // Scroll the code to the focused item's line; the cursor only moves on ↵.
+    onFocusedLineChanged: if (focusedLine > 0) scrollToLine(focusedLine)
     readonly property string focusedError: errList.activeFocus && errors[errList.currentIndex] ? errors[errList.currentIndex].text : ""
-    readonly property var errorLines: errors.map(x => x.line)
+    readonly property var errorLines: errorItems.map(x => x.line)
+    readonly property var warningLines: warningItems.map(x => x.line)
     // No line from the compiler (bake errors): the lines Compiler::locateUnknown guessed.
-    readonly property var likelyLines: errors.reduce((a, x) => x.line > 0 || !x.likely ? a : a.concat(x.likely), [])
+    readonly property var likelyLines: errorItems.reduce((a, x) => x.line > 0 || !x.likely ? a : a.concat(x.likely), [])
+    // Show the list for errors and for warnings (warnings still compile successfully).
+    readonly property bool hasIssues: upToDate && errors.length > 0
+
     function lineOf(e) { return e.line > 0 ? e.line : e.likely && e.likely.length ? e.likely[0] : 0 }
     function gotoLine(n) {
         if (n <= 0) return
@@ -138,9 +154,10 @@ FocusScope {
             ed.lastOk = ok
             ed.errorLine = ok ? 0 : line
             ed.errorText = ok ? "" : text
-            ed.errors = ok ? [] : (errs && errs.length ? errs : [{ line: line, text: text }])
+            ed.errors = (errs && errs.length) ? errs : (ok ? [] : [{ line: line, text: text }])
             ed.errorsOpen = ed.errors.length > 1
             if (ok) { ed.previewUrl = url; ed.previewCode = src; ed.askLively() } // a broken edit never blanks the preview
+            ed.scrollToFirstIssue()
             if (ed.pendingSave) {
                 ed.pendingSave = false
                 const s = library.saveShader(ed.slug, { name: name.text, author: author.text, license: license.text,
@@ -192,59 +209,75 @@ FocusScope {
             border.width: 1; border.color: code.activeFocus ? ui.accent : "transparent"
             Flickable {
                 id: flick
+                objectName: "codeFlick"
                 anchors.fill: parent; anchors.margins: 1
-                contentWidth: width; contentHeight: code.contentHeight + 16 + 44 // room to scroll clear of the Compile button
+                // Long lines: content grows with the text; the gutter overlay stays fixed in x.
+                contentWidth: Math.max(width, code.x + Math.max(code.contentWidth, width - 50) + 16)
+                contentHeight: code.contentHeight + 16 + 44 // room to scroll clear of the Compile button
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
+                flickableDirection: Flickable.HorizontalAndVerticalFlick
                 function ensureVisible(r) {
-                    if (contentY >= r.y) contentY = r.y
-                    else if (contentY + height <= r.y + r.height + 60) contentY = Math.min(contentHeight - height, r.y + r.height + 60 - height)
+                    const pad = 8
+                    const y = r.y, h = r.height
+                    const maxY = Math.max(0, contentHeight - height)
+                    if (y < contentY) contentY = Math.max(0, y)
+                    else if (y + h + 60 > contentY + height) contentY = Math.min(maxY, y + h + 60 - height)
+                    const x = code.x + r.x, w = Math.max(1, r.width)
+                    const maxX = Math.max(0, contentWidth - width)
+                    if (x < contentX + pad) contentX = Math.max(0, x - pad)
+                    else if (x + w + 16 > contentX + width) contentX = Math.min(maxX, x + w + 16 - width)
                 }
-                // The focused error's line (errors list has focus): faint accent tint, behind the text.
+                WheelHandler {
+                    acceptedModifiers: Qt.ShiftModifier
+                    onWheel: (ev) => {
+                        const maxX = Math.max(0, flick.contentWidth - flick.width)
+                        flick.contentX = Math.max(0, Math.min(maxX, flick.contentX - ev.angleDelta.y / 8))
+                        ev.accepted = true
+                    }
+                }
+                // The focused item's line (errors list has focus): faint accent tint, behind the text.
                 Rectangle {
                     objectName: "focusLineTint"
                     visible: ed.focusedLine > 0
-                    y: code.y + (ed.focusedLine > 0 ? ed.lineY(ed.focusedLine) : 0); width: parent.width; height: code.lineH
+                    y: code.y + (ed.focusedLine > 0 ? ed.lineY(ed.focusedLine) : 0)
+                    width: flick.contentWidth; height: code.lineH
                     color: Qt.rgba(ui.accent.r, ui.accent.g, ui.accent.b, 0.09)
                 }
-                // Error line: a faint red tint and a 2 px red bar.
+                // Error line: a faint red tint (the 2 px bar lives on the fixed gutter overlay).
                 Repeater {
-                    model: ed.upToDate ? ed.errors.filter(x => x.line > 0) : []
+                    model: ed.upToDate ? ed.errorItems.filter(x => x.line > 0) : []
                     Rectangle {
                         required property var modelData
                         objectName: "errorLineTint"
-                        y: code.y + ed.lineY(modelData.line); width: parent.width; height: code.lineH
+                        y: code.y + ed.lineY(modelData.line); width: flick.contentWidth; height: code.lineH
                         color: Qt.rgba(theme.error.r, theme.error.g, theme.error.b, 0.08)
-                        Rectangle { width: 2; height: parent.height; color: theme.error }
                     }
                 }
-                // Likely line (no line from the compiler): a fainter tint, a half-strength bar, "likely here".
+                // Warning line: faint yellow tint; skipped when an error already owns the line.
+                Repeater {
+                    model: ed.upToDate ? ed.warningItems.filter(x => x.line > 0 && ed.errorLines.indexOf(x.line) < 0) : []
+                    Rectangle {
+                        required property var modelData
+                        objectName: "warningLineTint"
+                        y: code.y + ed.lineY(modelData.line); width: flick.contentWidth; height: code.lineH
+                        color: Qt.rgba(theme.warning.r, theme.warning.g, theme.warning.b, 0.10)
+                    }
+                }
+                // Likely line (no line from the compiler): a fainter tint; bar and label are in the overlay.
                 Repeater {
                     model: ed.upToDate ? ed.likelyLines : []
                     Rectangle {
                         required property var modelData
                         objectName: "likelyLineTint"
-                        y: code.y + ed.lineY(modelData); width: parent.width; height: code.lineH
+                        y: code.y + ed.lineY(modelData); width: flick.contentWidth; height: code.lineH
                         color: Qt.rgba(theme.error.r, theme.error.g, theme.error.b, 0.05)
-                        Rectangle { width: 2; height: parent.height; color: theme.error; opacity: 0.5 }
-                        Label { anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                                text: qsTr("likely here"); color: theme.error; opacity: 0.8; font.pixelSize: 10 }
-                    }
-                }
-                Column {
-                    id: gutter
-                    x: 0; y: code.y; width: 34
-                    Repeater {
-                        model: code.lineCount
-                        Label { required property int index; width: gutter.width - 8; height: code.lineH
-                                horizontalAlignment: Text.AlignRight; text: index + 1; font.pixelSize: 11
-                                color: ed.upToDate && (ed.errorLines.indexOf(index + 1) >= 0 || ed.likelyLines.indexOf(index + 1) >= 0) ? theme.error : ui.muted }
                     }
                 }
                 TextEdit {
                     id: code
                     objectName: "code"
-                    x: 42; y: 8; width: flick.width - 50
+                    x: 42; y: 8; width: Math.max(flick.width - 50, contentWidth)
                     readonly property real lineH: lineCount > 0 ? contentHeight / lineCount : 16
                     color: ui.fg; selectionColor: Qt.rgba(ui.accent.r, ui.accent.g, ui.accent.b, 0.35)
                     font.family: theme.mono; font.pixelSize: 12
@@ -264,7 +297,70 @@ FocusScope {
                     onTextChanged: { ed.applyHeader(); if (!ed.licenseTouched && !ed.parsedHeader.license) { const h = library.licenseHint(text); if (h) license.text = h } }
                 }
             }
-        // Floats over the code, bottom-right. Secondary (Save is the only accent
+            // Gutter, 2 px bars and "likely here" stay fixed in x; they track vertical scroll.
+            Item {
+                id: gutterLayer
+                objectName: "gutter"
+                anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: 1 }
+                width: 34
+                clip: true
+                Rectangle { anchors.fill: parent; color: ui.bg2 }
+                Column {
+                    id: gutter
+                    x: 0; y: code.y - flick.contentY; width: 34
+                    Repeater {
+                        model: code.lineCount
+                        Label { required property int index; width: gutter.width - 8; height: code.lineH
+                                horizontalAlignment: Text.AlignRight; text: index + 1; font.pixelSize: 11
+                                color: !ed.upToDate ? ui.muted
+                                     : (ed.errorLines.indexOf(index + 1) >= 0 || ed.likelyLines.indexOf(index + 1) >= 0) ? theme.error
+                                     : ed.warningLines.indexOf(index + 1) >= 0 ? theme.warning
+                                     : ui.muted }
+                    }
+                }
+                Repeater {
+                    model: ed.upToDate ? ed.errorItems.filter(x => x.line > 0) : []
+                    Rectangle {
+                        required property var modelData
+                        objectName: "errorLineBar"
+                        x: 0; y: code.y + ed.lineY(modelData.line) - flick.contentY
+                        width: 2; height: code.lineH; color: theme.error
+                    }
+                }
+                Repeater {
+                    model: ed.upToDate ? ed.warningItems.filter(x => x.line > 0 && ed.errorLines.indexOf(x.line) < 0) : []
+                    Rectangle {
+                        required property var modelData
+                        objectName: "warningLineBar"
+                        x: 0; y: code.y + ed.lineY(modelData.line) - flick.contentY
+                        width: 2; height: code.lineH; color: theme.warning
+                    }
+                }
+                Repeater {
+                    model: ed.upToDate ? ed.likelyLines : []
+                    Item {
+                        required property var modelData
+                        objectName: "likelyLineBar"
+                        x: 0; y: code.y + ed.lineY(modelData) - flick.contentY
+                        width: gutterLayer.width; height: code.lineH
+                        Rectangle { width: 2; height: parent.height; color: theme.error; opacity: 0.5 }
+                    }
+                }
+            }
+            // "likely here" sits at the right of the visible pane so sideways scroll doesn't hide it.
+            Repeater {
+                model: ed.upToDate ? ed.likelyLines : []
+                Label {
+                    required property var modelData
+                    objectName: "likelyHereLabel"
+                    parent: codeBox
+                    z: 1
+                    anchors.right: parent.right; anchors.rightMargin: 12
+                    y: 1 + code.y + ed.lineY(modelData) - flick.contentY
+                    text: qsTr("likely here"); color: theme.error; opacity: 0.8; font.pixelSize: 10
+                }
+            }
+                // Floats over the code, bottom-right. Secondary (Save is the only accent
         // button). Sized to its content; right-anchored and floating, so the longer
         // "Compiling…" grows it leftwards without shifting anything. Fades when
         // the text cursor sits on a line it covers.
@@ -283,7 +379,7 @@ FocusScope {
             border.color: activeFocus || cbMouse.containsMouse ? ui.accent : Qt.rgba(ui.muted.r, ui.muted.g, ui.muted.b, 0.35)
             opacity: (enabled_ ? 1 : 0.6) * (covers && !activeFocus ? 0.6 : 1)
             activeFocusOnTab: false
-            KeyNavigation.tab: ed.broken ? errHead : slots.itemAt(0)
+            KeyNavigation.tab: ed.hasIssues ? errHead : slots.itemAt(0)
             KeyNavigation.backtab: code
             Keys.onReturnPressed: if (enabled_) ed.compile()
             Keys.onEnterPressed: if (enabled_) ed.compile()
@@ -310,14 +406,14 @@ FocusScope {
             readonly property real rowH: 25
             readonly property real maxH: Math.max(headH + 1 + rowH * 2, Math.round(body.height * 0.25))
             readonly property real headH: 32
-            height: !ed.broken || !ed.errorsOpen ? headH + 1
+            height: !ed.hasIssues || !ed.errorsOpen ? headH + 1
                   : Math.min(maxH, headH + 1 + errList.contentHeight)
             // Header row: status on the left (aligned with the code pane), the
             // Compile action on the right (aligned with the channels column).
             Label {
                 id: quiet
                 objectName: "compileStatus"
-                visible: !ed.broken
+                visible: !ed.hasIssues
                 width: parent.width; height: results.headH; verticalAlignment: Text.AlignVCenter
                 font.pixelSize: 12; dim: true
                 text: ed.compiling ? qsTr("Compiling…") : ed.upToDate ? qsTr("Compiled · 0 errors") : qsTr("Not compiled")
@@ -325,7 +421,7 @@ FocusScope {
             FocusScope {
                 id: errHead
                 objectName: "errorsHeader"
-                visible: ed.broken
+                visible: ed.hasIssues
                 width: parent.width; height: results.headH
                 activeFocusOnTab: false
                 KeyNavigation.tab: ed.errorsOpen ? errList : slots.itemAt(0); KeyNavigation.backtab: compileBtn
@@ -347,17 +443,17 @@ FocusScope {
                 }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: ed.errorsOpen = !ed.errorsOpen }
             }
-            Rectangle { visible: ed.broken; y: results.headH; width: parent.width; height: 1
+            Rectangle { visible: ed.hasIssues; y: results.headH; width: parent.width; height: 1
                         color: Qt.rgba(ui.muted.r, ui.muted.g, ui.muted.b, 0.25) }
             ListView {
                 id: errList
                 objectName: "errorList"
-                visible: ed.broken && ed.errorsOpen
+                visible: ed.hasIssues && ed.errorsOpen
                 anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: results.headH + 1; bottom: parent.bottom }
                 clip: true
                 spacing: 0
                 boundsBehavior: Flickable.StopAtBounds
-                model: ed.broken ? ed.errors : []
+                model: ed.hasIssues ? ed.errors : []
                 currentIndex: 0
                 activeFocusOnTab: false
                 KeyNavigation.tab: slots.itemAt(0); KeyNavigation.backtab: errHead
@@ -388,7 +484,7 @@ FocusScope {
                         width: 26; y: 4; height: 18; verticalAlignment: Text.AlignVCenter
                         horizontalAlignment: Text.AlignRight
                         text: errRow.modelData.line > 0 ? errRow.modelData.line : "–"
-                        color: theme.error; font.pixelSize: 11
+                        color: ed.isWarning(errRow.modelData) ? theme.warning : theme.error; font.pixelSize: 11
                     }
                     Label {
                         id: msg
@@ -559,8 +655,8 @@ FocusScope {
             x: 20; anchors.verticalCenter: parent.verticalCenter
             width: footRight.x - 20 - 16
             singleLine: true
-            keys: ed.broken && ed.errorsOpen
-                  ? [["↵", qsTr("jump to line")], ["↑↓", qsTr("next error")], ["tab", qsTr("leave")], ["?", qsTr("keys")]]
+            keys: ed.hasIssues && ed.errorsOpen
+                  ? [["↵", qsTr("jump to line")], ["↑↓", ed.errorItems.length ? qsTr("next error") : qsTr("next warning")], ["tab", qsTr("leave")], ["?", qsTr("keys")]]
                   : [["esc", qsTr("cancel")], ["ctrl+h", ed.heatmap ? qsTr("hide heatmap") : qsTr("heatmap")]]
         }
         Row {
@@ -578,6 +674,32 @@ FocusScope {
         let pos = 0
         for (let i = 1; i < n; ++i) { const k = code.text.indexOf("\n", pos); if (k < 0) break; pos = k + 1 }
         return code.positionToRectangle(pos).y
+    }
+
+
+    function lineVisible(n) {
+        if (n <= 0 || !code.lineH) return false
+        const y = code.y + lineY(n)
+        return y >= flick.contentY && y + code.lineH <= flick.contentY + flick.height
+    }
+    // After compile: bring the first error (else warning / likely line) into view,
+    // comfortably inset, without moving the cursor or taking focus. Skip if already visible.
+    function scrollToLine(n) {
+        if (n <= 0) return
+        if (lineVisible(n)) return
+        const pad = Math.round(Math.max(code.lineH * 2, 24))
+        const y = code.y + lineY(n)
+        const maxY = Math.max(0, flick.contentHeight - flick.height)
+        if (y < flick.contentY + pad)
+            flick.contentY = Math.max(0, y - pad)
+        else
+            flick.contentY = Math.min(maxY, y + code.lineH + pad - flick.height)
+    }
+    function scrollToFirstIssue() {
+        const firstErr = errorItems.find(x => x.line > 0)
+        const firstWarn = warningItems.find(x => x.line > 0)
+        const n = firstErr ? firstErr.line : (firstWarn ? firstWarn.line : (likelyLines.length ? likelyLines[0] : 0))
+        scrollToLine(n)
     }
 
     KeySheet { id: edKeys; objectName: "editorKeys"; z: 20; fallback: errList }

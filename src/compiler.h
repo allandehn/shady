@@ -14,7 +14,7 @@ struct CompileResult {
     QString qsbPath;
     int errorLine = 0;   // in the user's own code, 1-based; 0 if unknown
     QString errorText;
-    QVariantList errors; // every error: {line, text}, in log order (line 0 = unknown)
+    QVariantList errors; // diagnostics: {line, text, severity}, errors first, then warnings
     QString user;        // the source this result is for
     QString types;
 };
@@ -31,6 +31,9 @@ public:
     static QString hashOf(const QString &user, const QString &types = QStringLiteral("2222"));
     static QString qsbTool();
     static CompileResult parseErrors(const QString &log, int prefixLines);
+    // If a cached .qsb exists, fill r (ok, path, warnings). Harvests warnings
+    // via glslang only when the sidecar from a previous compile is missing.
+    bool loadCached(const QString &user, const QString &types, CompileResult &r);
     // Errors with no line (e.g. qsb's "Shader baking failed: ...", raised while
     // converting already-compiled SPIR-V): guess the line(s) from the user's code.
     // Adds to such an error: likely (list of 1-based lines), note, hint.
