@@ -13,9 +13,6 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <QVulkanInstance>
-#if QT_CONFIG(vulkan) && __has_include(<vulkan/vulkan.h>)
-#include <QVulkanFunctions>
-#endif
 #include <cstdio>
 #include "library.h"
 #include "selftest.h"
@@ -60,12 +57,20 @@ static QString graphicsDeviceName(QQuickWindow *win)
     }
 #if QT_CONFIG(vulkan) && __has_include(<vulkan/vulkan.h>)
     if (api == QSGRendererInterface::Vulkan) {
+        // Use the public loader entry, not QVulkanFunctions: in Qt 6.12
+        // vkGetPhysicalDeviceProperties is versioned Qt_6_PRIVATE_API.
         void *physPtr = ri->getResource(win, QSGRendererInterface::PhysicalDeviceResource);
         QVulkanInstance *inst = win->vulkanInstance();
+        if (!inst) {
+            if (void *p = ri->getResource(win, QSGRendererInterface::VulkanInstanceResource))
+                inst = static_cast<QVulkanInstance *>(p);
+        }
         if (physPtr && inst) {
-            if (QVulkanFunctions *fn = inst->functions()) {
+            auto fn = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(
+                inst->getInstanceProcAddr("vkGetPhysicalDeviceProperties"));
+            if (fn) {
                 VkPhysicalDeviceProperties props{};
-                fn->vkGetPhysicalDeviceProperties(*static_cast<VkPhysicalDevice *>(physPtr), &props);
+                fn(*static_cast<VkPhysicalDevice *>(physPtr), &props);
                 return QString::fromUtf8(props.deviceName);
             }
         }
