@@ -12,6 +12,9 @@
 #include <QGuiApplication>
 #include <QRegularExpression>
 #include <algorithm>
+#include <QTextBlock>
+#include <QTextCursor>
+#include <QTextDocument>
 
 Library::Library(const QString &dataDir, const QString &cacheDir, int maxFps, QObject *parent,
                  const QString &configDir)
@@ -898,6 +901,47 @@ QStringList Library::allSlugs() const
     QStringList l;
     for (int i : m_rows) l << m_entries[i].slug;
     return l;
+}
+
+bool Library::setHeaderValue(QQuickTextDocument *qdoc, const QString &key, const QString &value)
+{
+    QTextDocument *doc = qdoc ? qdoc->textDocument() : nullptr;
+    if (!doc) return false;
+    static const QHash<QString, QString> aliases = {
+        {QStringLiteral("name"), QStringLiteral("name|title")}, {QStringLiteral("author"), QStringLiteral("author|by")},
+        {QStringLiteral("description"), QStringLiteral("description|desc")}, {QStringLiteral("license"), QStringLiteral("license|licence")}};
+    const QString keys = aliases.value(key.toLower());
+    if (keys.isEmpty()) return false;
+    // Same line shapes as parseHeader ("// @key value", "Key: value", inside one
+    // leading /* */ block too), but the value may be empty so a cleared field
+    // keeps its line and can fill it again.
+    const QRegularExpression re(QStringLiteral(
+        "^(\\s*(?://+|/\\*+|\\*)?\\s*(?:@(?:%1)\\b\\s*[:=]?|(?:%1)\\s*:)[ \\t]*)(.*?)(\\s*\\*/)?\\s*$").arg(keys),
+        QRegularExpression::CaseInsensitiveOption);
+    QTextBlock b = doc->begin();
+    while (b.isValid() && b.text().trimmed().isEmpty()) b = b.next();
+    const bool block = b.isValid() && b.text().trimmed().startsWith(QLatin1String("/*"));
+    for (; b.isValid(); b = b.next()) {
+        const QString t = b.text().trimmed();
+        if (!block && !t.startsWith(QLatin1String("//"))) break;
+        const auto m = re.match(b.text());
+        if (m.hasMatch()) {
+            const QString v = QString(value).replace(u'\n', u' ');
+            if (m.captured(2) == v) return true;
+            QTextCursor c(doc);
+            // Keep typing in one field = one undo step, unless the code changed in between.
+            const bool join = m_lastHeaderEdit.doc == doc && m_lastHeaderEdit.key == key && m_lastHeaderEdit.revision == doc->revision();
+            if (join) c.joinPreviousEditBlock(); else c.beginEditBlock();
+            c.setPosition(b.position() + m.capturedStart(2));
+            c.setPosition(b.position() + m.capturedEnd(2), QTextCursor::KeepAnchor);
+            c.insertText(v);
+            c.endEditBlock();
+            m_lastHeaderEdit = {doc, key, doc->revision()};
+            return true;
+        }
+        if (block && t.contains(QLatin1String("*/"))) break;
+    }
+    return false;
 }
 
 QVariantMap Library::parseHeader(const QString &code)

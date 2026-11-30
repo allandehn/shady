@@ -83,6 +83,10 @@ FocusScope {
     // empty or still equals what the header last said; once you type your own
     // value it stays yours. Editing a field never rewrites the source.
     property var parsedHeader: ({})
+    // Field -> source: typing in a field rewrites that header line's value, but
+    // only when the line is already there (never inserts one). textEdited fires
+    // for your typing only, so the header -> field direction can't loop back.
+    function syncTag(key, value) { library.setHeaderValue(code.textDocument, key, value) }
     property bool loading: false
     function applyHeader() {
         if (loading) return
@@ -191,12 +195,15 @@ FocusScope {
         Row {
             width: parent.width; spacing: 10
             readonly property real w: (width - 20) / 3
-            Field { id: name; objectName: "nameField"; width: parent.w; label: qsTr("Name"); KeyNavigation.tab: author }
-            Field { id: author; objectName: "authorField"; width: parent.w; label: qsTr("Author"); KeyNavigation.tab: license; KeyNavigation.backtab: name }
+            Field { id: name; objectName: "nameField"; width: parent.w; label: qsTr("Name"); KeyNavigation.tab: author
+                    input.onTextEdited: ed.syncTag("name", text) }
+            Field { id: author; objectName: "authorField"; width: parent.w; label: qsTr("Author"); KeyNavigation.tab: license; KeyNavigation.backtab: name
+                    input.onTextEdited: ed.syncTag("author", text) }
             Field { id: license; objectName: "licenseField"; width: parent.w; label: qsTr("License (optional)"); KeyNavigation.tab: description; KeyNavigation.backtab: author
-                    input.onTextEdited: ed.licenseTouched = true }
+                    input.onTextEdited: { ed.licenseTouched = true; ed.syncTag("license", text) } }
         }
-        Field { id: description; objectName: "descriptionField"; width: parent.width; label: qsTr("Description"); KeyNavigation.tab: code; KeyNavigation.backtab: license }
+        Field { id: description; objectName: "descriptionField"; width: parent.width; label: qsTr("Description"); KeyNavigation.tab: code; KeyNavigation.backtab: license
+                input.onTextEdited: ed.syncTag("description", text) }
     }
 
     Item {

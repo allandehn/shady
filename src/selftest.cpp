@@ -1711,6 +1711,32 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
         code->setProperty("text", "// @name Changed\n// @author Bo\nvoid mainImage(out vec4 o, in vec2 p) { o = vec4(1.0); }\n");
         check(nameF->property("text") == "Mine", "a field you edited isn't overwritten by the header");
         check(authF->property("text") == "Bo", "an untouched field follows header edits");
+        {   // Field -> source: typing in a field rewrites an existing tag line, in place.
+            auto *authIn = authF->property("input").value<QQuickItem *>();
+            auto *descIn = descF->property("input").value<QQuickItem *>();
+            const QString c0 = code->property("text").toString();
+            const int at = c0.indexOf("void");
+            code->setProperty("cursorPosition", at);
+            QMetaObject::invokeMethod(authIn, "forceActiveFocus");
+            authIn->setProperty("cursorPosition", authIn->property("text").toString().size());
+            key(win, Qt::Key_X, "x");
+            key(win, Qt::Key_Y, "y");
+            const QString c1 = code->property("text").toString();
+            const int pos1 = code->property("cursorPosition").toInt();
+            check(c1.contains("// @author Boxy\n") && c1.indexOf("void") == at + 2 && pos1 == at + 2
+                  && authF->property("text") == "Boxy" && nameF->property("text") == "Mine",
+                  QString("typing in Author rewrites its @author line; the code cursor stays on its spot (%1 -> %2)").arg(at).arg(pos1));
+            QMetaObject::invokeMethod(descIn, "forceActiveFocus");
+            const QString d0 = descF->property("text").toString();
+            key(win, Qt::Key_Z, "z");
+            check(code->property("text").toString() == c1 && descF->property("text").toString().size() == d0.size() + 1,
+                  "no @description line: the field changes, the source doesn't (nothing is inserted)");
+            descF->setProperty("text", "");
+            QMetaObject::invokeMethod(code, "forceActiveFocus");
+            key(win, Qt::Key_Z, "", Qt::ControlModifier);
+            check(code->property("text").toString() == c0 && authF->property("text") == "Bo",
+                  QString("one Ctrl+Z in the code undoes the field's typing, and the field follows (%1)").arg(authF->property("text").toString()));
+        }
         for (QObject *f : {authF, descF, licF}) f->setProperty("text", "");
     }
     nameF->setProperty("text", "Glass Rain");
