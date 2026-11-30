@@ -1566,6 +1566,59 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
                 check(cy == 0 && withText > 5 && painted == withText,
                       QString("a short shader opened after a scrolled long one paints its top lines (%1/%2, contentY %3)")
                           .arg(painted).arg(withText).arg(cy));
+                // Round 2: rounded corners stay clean with content under them, the current-line
+                // band, and the fading scroll bars. A long shader, scrolled, cursor mid-file.
+                QMetaObject::invokeMethod(editor, "openShader", Q_ARG(QVariant, big));
+                waitFor([] { return false; }, 150);
+                QMetaObject::invokeMethod(code, "forceActiveFocus");
+                const QString bt = lib->codeOf(big);
+                int p40 = 0; for (int i = 0; i < 39; ++i) p40 = bt.indexOf('\n', p40) + 1;
+                code->setProperty("cursorPosition", p40 + 4);
+                waitFor([] { return false; }, 100);
+                QElapsedTimer fade; // from the scroll, so a slow grab below can't eat the idle second
+                flick->setProperty("contentY", qMax<qreal>(0, code->property("cursorRectangle").toRectF().y() - 60));
+                fade.start();
+                waitFor([] { return false; }, 250);
+                auto *vbar = editor->findChild<QQuickItem *>("codeVBar");
+                auto *thumb = vbar ? vbar->property("contentItem").value<QQuickItem *>() : nullptr;
+                const qreal shownOpacity = thumb ? thumb->opacity() : -1;
+                auto *band = editor->findChild<QQuickItem *>("currentLineBand");
+                auto *gband = editor->findChild<QQuickItem *>("currentLineGutter");
+                const QRectF cr = code->property("cursorRectangle").toRectF();
+                check(band && band->isVisible() && gband && gband->isVisible() && qAbs(band->y() - (code->y() + cr.y())) < 0.5
+                      && band->width() == flick->property("contentWidth").toReal() && qAbs(band->height() - lh) < 0.5,
+                      QString("current line: a full-width band behind the cursor's line, gutter too (y %1 vs %2)")
+                          .arg(band ? band->y() : -1).arg(code->y() + cr.y()));
+                {
+                    QObject *uiObj = win->findChild<QObject *>("ui");
+                    const QColor pageBg = uiObj ? uiObj->property("bg").value<QColor>() : QColor();
+                    auto *box = flick->parentItem();
+                    const QImage im = win->grabWindow();
+                    const qreal kk = im.width() / qreal(win->width());
+                    const QPointF tl = box->mapToScene(QPointF(0, 0));
+                    auto near = [&](const QColor &a, const QColor &b) {
+                        return qAbs(a.red() - b.red()) + qAbs(a.green() - b.green()) + qAbs(a.blue() - b.blue()) < 24; };
+                    const QColor ctl = im.pixelColor(int(tl.x() * kk) + 1, int(tl.y() * kk) + 1);
+                    const QColor cbl = im.pixelColor(int(tl.x() * kk) + 1, int((tl.y() + box->height()) * kk) - 2);
+                    const QColor ctr = im.pixelColor(int((tl.x() + box->width()) * kk) - 2, int(tl.y() * kk) + 1);
+                    check(near(ctl, pageBg) && near(cbl, pageBg) && near(ctr, pageBg),
+                          QString("code pane corners show the page outside the curve (tl %1, bl %2, tr %3, page %4, R %5, scale %6)")
+                              .arg(ctl.name(), cbl.name(), ctr.name(), pageBg.name()).arg(th->property("rounding").toInt()).arg(kk));
+                    if (const QString sd = qEnvironmentVariable("SHADY_SHOTS"); !sd.isEmpty()) im.save(sd + "/editor-corners-scrolled.png");
+                }
+                waitFor([&] { return thumb && thumb->opacity() == 0; }, 4000);
+                const qint64 gone = fade.elapsed();
+                check(vbar && vbar->isVisible() && shownOpacity > 0.3 && thumb->opacity() == 0 && gone >= 900,
+                      QString("scroll bar shows on scroll (opacity %1) and fades after ~1 s idle (gone %2 ms after the scroll)").arg(shownOpacity).arg(gone));
+                if (auto *hbar = editor->findChild<QQuickItem *>("codeHBar"); hbar)
+                    if (auto *gl = editor->findChild<QQuickItem *>("gutter"))
+                        check(hbar->mapToScene(QPointF(0, 0)).x() >= gl->mapToScene(QPointF(gl->width(), 0)).x(),
+                              "the sideways scroll bar starts right of the line numbers");
+                code->setProperty("cursorPosition", p40);
+                QMetaObject::invokeMethod(code, "select", Q_ARG(int, p40), Q_ARG(int, p40 + 8));
+                waitFor([] { return false; }, 50);
+                check(band && !band->isVisible(), "the current-line band hides while text is selected");
+                QMetaObject::invokeMethod(code, "deselect");
                 QMetaObject::invokeMethod(editor, "openShader", Q_ARG(QVariant, was));
             }
         }

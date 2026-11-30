@@ -365,6 +365,7 @@ Item {
             readonly property int r: theme.rounding
             visible: r > 0
             onRChanged: requestPaint()
+            onVisibleChanged: if (visible) requestPaint() // a paint requested while hidden is dropped
             x: index === 0 ? frame.x : frame.x + frame.width - r; y: frame.y
             width: r; height: r
             transform: Scale { origin.x: width / 2; xScale: index === 0 ? 1 : -1 }

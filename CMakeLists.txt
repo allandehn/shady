@@ -37,6 +37,7 @@ qt_add_qml_module(shady
     qml/ShaderView.qml qml/Label.qml qml/Hint.qml qml/EmptyState.qml qml/Hatch.qml qml/Tip.qml
     qml/Button.qml qml/Confirm.qml qml/Menu.qml qml/KeySheet.qml qml/SettingsSheet.qml
     qml/Editor.qml qml/Field.qml qml/Channel.qml qml/ChannelPicker.qml qml/Benchmark.qml qml/LivelyMaker.qml qml/Icon.qml
+    qml/CornerMask.qml qml/CodeScrollBar.qml
 )
 
 # Bytecode only, no AOT C++. qmlcachegen's AOT C++ pulls QQmlPrivate symbols
