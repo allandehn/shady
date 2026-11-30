@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Sixteen new examples ported from Gökay Aydoğan's [GLSL Studies](https://github.com/gokayfem/glsl-studies) (MIT): water, wings, scales, gems and optics, twenty-two examples in all. Their licence and third-party notices are installed with the package. Examples you deleted or put in the Trash stay there.
+- README: a short pitch at the top (what you can do, what you need, how it renders) and a fresh start-page screenshot.
+- Editor: after a compile, the first error (or warning) line is scrolled into view, with a little room around it, without moving the cursor. Warnings from glslang are listed after the errors, with a yellow (`color3`) 2 px bar, gutter and faint tint; a line with both keeps the red error mark. Long lines can be scrolled sideways; the gutter and the bars stay put.
+- Build: Shady no longer uses Qt's private Gui headers, so a Qt minor-version bump on Arch won't crash an already-installed binary. The startup line still names your GPU (OpenGL renderer string, or the Vulkan device name when built with Vulkan headers, looked up through the public QVulkanInstance::getInstanceProcAddr rather than QVulkanFunctions, which is private-versioned in Qt 6.12). QML is precompiled to bytecode only, so no Qt private API is linked at all and the binary is about 1.6 MB smaller.
+- Editor: opening a short shader after scrolling a long one (over 10 000 characters) no longer leaves its top lines blank. Qt 6.12 draws only the visible lines of a long text and lost the ones above when the text was replaced; the editor now always draws the whole shader.
+- Editor: Home and ← from the end of a long line scroll all the way back to the left, with the cursor clear of the line numbers.
+- Editor: the text (I-beam) pointer over the whole code pane and over every field including its padding; the line numbers keep the arrow. Clicking below the last line puts the cursor there.
+- Testing: scripts/isolated-session.sh runs a command on a private D-Bus that can't start desktop services, so a test run no longer leaves "Process crashed: xdg-desktop-portal-hyprland" or AT-SPI warnings behind (same script as OmaEar's).
+
 ## 0.3.0
 
 - CRT finish: a 0–100% slider in Settings (`,` → CRT finish, ←/→ to adjust) instead of on/off. Scanlines, a pixel-snapped aperture grille and glow, viewer only, no extra cost at 0%; 100% is loud on purpose. An old `crt = true` becomes 50%; `SHADY_CRT=0–100` overrides it for one run.

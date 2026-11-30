@@ -22,8 +22,9 @@ FocusScope {
             font.family: theme.mono; font.pixelSize: 12
             clip: true
             selectByMouse: true
-            // I-beam over every text field (all single-line inputs use Field).
-            HoverHandler { cursorShape: Qt.IBeamCursor }
         }
+        // I-beam over every text field (all single-line inputs use Field), padding included.
+        HoverHandler { objectName: "fieldIBeam"; cursorShape: Qt.IBeamCursor }
+        TapHandler { onTapped: input.forceActiveFocus() } // the padding focuses the field too
     }
 }

@@ -1,4 +1,5 @@
 #include <QPointer>
+#include <QProcess>
 #include <QCursor>
 #include <QCryptographicHash>
 #include <QRegularExpression>
@@ -29,7 +30,6 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTimer>
-#include <rhi/qshader.h>
 #include <cstdio>
 #include <functional>
 #include <memory>
@@ -97,19 +97,23 @@ int runSelfTest()
     check(r.ok && QFile::exists(r.qsbPath), "user shader compiles via qsb (precision dropped, 'sample' renamed)");
     check(c.cachedPath(goodNoTex) == r.qsbPath, "compiled shader is cached by source hash");
     if (r.ok) {
-        QFile f(r.qsbPath);
-        check(f.open(QIODevice::ReadOnly), "test can open " + f.fileName());
-        const QShader s = QShader::fromSerialized(f.readAll());
-        bool spirv = false, glsl = false, t = false, res = false;
-        for (const QShaderKey &k : s.availableShaders()) {
-            spirv |= k.source() == QShader::SpirvShader;
-            glsl |= k.source() == QShader::GlslShader;
-        }
-        for (const auto &b : s.description().uniformBlocks())
-            for (const auto &mm : b.members) { t |= mm.name == "iTime"; res |= mm.name == "iResolution"; }
-        check(s.isValid() && s.stage() == QShader::FragmentStage, "qsb is a fragment shader");
-        check(spirv && glsl, "qsb has SPIR-V (Vulkan) and GLSL (OpenGL)");
-        check(t && res, "uniform block has iTime and iResolution");
+        // qsb --dump is public CLI (qt6-shadertools); avoid QShader / GuiPrivate.
+        QProcess dump;
+        dump.start(Compiler::qsbTool(), {QStringLiteral("--dump"), r.qsbPath});
+        const bool ran = dump.waitForFinished(30000) && dump.exitStatus() == QProcess::NormalExit
+                      && dump.exitCode() == 0;
+        check(ran, "qsb --dump ran");
+        const QString out = QString::fromUtf8(dump.readAllStandardOutput() + dump.readAllStandardError());
+        const int reflAt = out.indexOf(QLatin1String("Reflection info:"));
+        const int shader0 = out.indexOf(QLatin1String("\nShader 0:"), reflAt);
+        const QString refl = reflAt >= 0
+            ? out.mid(reflAt, (shader0 > reflAt ? shader0 : out.size()) - reflAt)
+            : QString();
+        check(out.contains(QLatin1String("Stage: Fragment")), "qsb is a fragment shader");
+        check(out.contains(QLatin1String("SPIR-V")) && out.contains(QLatin1String("GLSL")),
+              "qsb has SPIR-V (Vulkan) and GLSL (OpenGL)");
+        check(refl.contains(QLatin1String("\"iTime\"")) && refl.contains(QLatin1String("\"iResolution\"")),
+              "uniform block has iTime and iResolution");
     }
     const QString broken = "void mainImage(out vec4 o, in vec2 p)\n{\n  o = vec4(1.0);\n  float x = undefinedThing;\n}\n";
     r = c.compileSync(broken);
@@ -125,6 +129,35 @@ int runSelfTest()
         const CompileResult one = c.compileSync(multi + " ");
         qunsetenv("SHADY_NO_GLSLANG");
         check(!one.ok && one.errors.size() == 1 && one.errorLine == 3, "without glslangValidator: falls back to the first error");
+    }
+    {
+        const auto sev = [](const QVariant &v) { return v.toMap().value("severity").toString(); };
+        const auto lineOf = [](const QVariant &v) { return v.toMap().value("line").toInt(); };
+        const CompileResult onlyWarn = Compiler::parseErrors(
+            "WARNING: foo.glsl:1: '#extension' : extension not supported: GL_KHR_made_up\n", 40);
+        check(onlyWarn.errorLine == 0 && onlyWarn.errors.size() == 1 && sev(onlyWarn.errors[0]) == "warning"
+              && lineOf(onlyWarn.errors[0]) == 1, "parseErrors: a warning-only log is a warning, not a line-0 error");
+        const CompileResult mixedLog = Compiler::parseErrors(
+            "Shader baking failed: WARNING: :1: '#extension' : extension not supported: GL_KHR_made_up\n"
+            "ERROR: :3: 'undefinedThing' : undeclared identifier \n"
+            "ERROR: :3: '' : compilation terminated \n", 40);
+        check(mixedLog.errorLine == 3 && mixedLog.errors.size() == 2 && sev(mixedLog.errors[0]) == "error"
+              && sev(mixedLog.errors[1]) == "warning" && lineOf(mixedLog.errors[1]) == 1,
+              QString("parseErrors: errors first, then warnings (n=%1 line=%2)").arg(mixedLog.errors.size()).arg(mixedLog.errorLine));
+        const QString warnSrc = "#extension GL_KHR_made_up : enable\nvoid mainImage(out vec4 o, in vec2 p) { o = vec4(1.0); }\n";
+        const QString mixedSrc = "#extension GL_KHR_made_up : enable\nvoid mainImage(out vec4 o, in vec2 p) {\n    o = vec4(undefinedThing);\n}\n";
+        const bool haveGlslang = !QStandardPaths::findExecutable("glslangValidator").isEmpty()
+                              || !QStandardPaths::findExecutable("glslang").isEmpty();
+        const CompileResult wr = c.compileSync(warnSrc);
+        check(!haveGlslang || (wr.ok && wr.errors.size() == 1 && sev(wr.errors[0]) == "warning" && lineOf(wr.errors[0]) == 1),
+              QString("compileSync: warning-only still succeeds and lists the warning (ok=%1 n=%2)").arg(wr.ok).arg(wr.errors.size()));
+        CompileResult cached;
+        check(!haveGlslang || (c.loadCached(warnSrc, "2222", cached) && cached.ok && cached.errors.size() == 1
+              && sev(cached.errors[0]) == "warning"), "a cached compile keeps the warning without running qsb again");
+        const CompileResult mx = c.compileSync(mixedSrc);
+        check(!haveGlslang || (!mx.ok && mx.errorLine == 3 && mx.errors.size() >= 2 && sev(mx.errors.first()) == "error"
+              && sev(mx.errors.last()) == "warning"),
+              QString("compileSync: error + warning, error first (ok=%1 n=%2 line=%3)").arg(mx.ok).arg(mx.errors.size()).arg(mx.errorLine));
     }
     {
         // No-line bake errors get a guessed line, a note and a hint.
@@ -885,7 +918,8 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
             check(hotRows() == QList<int>{2} && list->property("currentRow").toInt() == 2, QString("hover takes the highlight (hot %1)").arg(hotRows().size()));
             if (canPlay) check(playing() <= 1, "only the hovered card plays");
             key(win, Qt::Key_Right);
-            check(hotRows() == QList<int>{3}, QString("keys move it off the hovered card (hot %1)").arg(hotRows().size()));
+            waitFor([&] { return hotRows() == QList<int>{3}; }, 500);
+            check(hotRows() == QList<int>{3}, QString("keys move it off the hovered card (hot %1: %2)").arg(hotRows().size()).arg(QString::number(hotRows().value(0, -1))));
             if (canPlay) check(playing() <= 1, "only the key-selected card plays");
             // A synthetic hover at the same spot (as when cards scroll under a still cursor) must not steal it.
             mouse(win, still, QEvent::MouseMove);
@@ -963,6 +997,11 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
         }
 
         {   // Grid motion try-out: gliding outline that retargets, and a lift skipped on auto-repeat.
+            // Pause the background liveliness meter: with many examples it can hitch
+            // llvmpipe and make the 30–40 ms glide samples miss the motion.
+            QObject *lively = win->findChild<QObject *>("livelyMaker");
+            const bool livelyPaused = lively && lively->property("paused").toBool();
+            if (lively) lively->setProperty("paused", true);
             QQuickItem *hl = nullptr;
             for (QQuickItem *i : allItems(win->contentItem())) if (i->objectName() == "cardHighlight") hl = i;
             auto cardAt = [&](int i) -> QQuickItem * { for (QQuickItem *c : allItems(win->contentItem()))
@@ -1011,6 +1050,7 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
             }
             lib->setGridMotion(motion0); lib->setGridLift(lift0);
             QMetaObject::invokeMethod(list, "focusRow", Q_ARG(QVariant, 0));
+            if (lively) lively->setProperty("paused", livelyPaused);
         }
         QMetaObject::invokeMethod(list, "focusRow", Q_ARG(QVariant, 0));
 
@@ -1068,12 +1108,35 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
         } else check(false, "star and × chips exist");
 
         // Left-click a card runs it; the mouse back button acts like Esc.
+        // Caption layout is then measured on Northern Veil, a short built-in name,
+        // so the 620 px "hints share the name's row" checks don't depend on
+        // whichever example now sorts first alphabetically.
         QMetaObject::invokeMethod(list, "focusRow", Q_ARG(QVariant, 0));
         lib->setLearnedViewerKeys(false); // the caption test starts as a fresh user
-        if (auto *c0 = firstOf("starChip")) {
+        const QString clickSlug = lib->get(0).value("slug").toString();
+        auto chipOn = [&](const QString &slug) -> QQuickItem * {
+            for (QQuickItem *c : allItems(win->contentItem())) {
+                if (c->objectName() != QLatin1String("starChip")) continue;
+                for (QQuickItem *a = c; a; a = a->parentItem())
+                    if (a->property("slug").isValid() && a->property("isNew").isValid()) {
+                        if (a->property("slug") == slug) return c;
+                        break;
+                    }
+            }
+            return nullptr;
+        };
+        waitFor([&] { return chipOn(clickSlug); }, 3000);
+        if (auto *c0 = chipOn(clickSlug)) {
             const QPointF mid = c0->mapToScene(QPointF(-60, 60));
             click(win, mid);
             check(viewer->isVisible() && !list->isVisible(), "a left click on a card runs it");
+            key(win, Qt::Key_Escape);
+            waitFor([&] { return list->isVisible() && !viewer->isVisible(); }, 3000);
+            QMetaObject::invokeMethod(list, "focusSlug", Q_ARG(QVariant, QStringLiteral("northern-veil")));
+            lib->setLearnedViewerKeys(false);
+            key(win, Qt::Key_Return);
+            waitFor([&] { return viewer->isVisible() && !list->isVisible(); }, 3000);
+            check(viewer->isVisible() && !list->isVisible(), "Enter opens Northern Veil for the caption layout");
             auto *caption = viewer->findChild<QQuickItem *>("caption");
             auto *badgeItem = viewer->findChild<QQuickItem *>("badge");
             auto vis = [&](const char *name) { int n = 0; for (QQuickItem *i : allItems(viewer)) if (i->objectName() == QLatin1String(name) && i->isVisible()) ++n; return n; };
@@ -1459,6 +1522,53 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
         auto *cb = editor->findChild<QQuickItem *>("compileButton");
         check(editor->isVisible() && cb && cb->property("radius").toInt() == 4, "editor compile button uses min(R, 4)");
         themeShot("editor");
+        {   // A long shader (> 10000 chars: Qt renders only the visible blocks), scrolled,
+            // then a short one: its top lines must be painted (PR #11 blank-lines bug).
+            auto *code = editor->findChild<QQuickItem *>("code");
+            auto *flick = editor->findChild<QQuickItem *>("codeFlick");
+            QString big, small;
+            for (int i = 0; i < lib->count() && (big.isEmpty() || small.isEmpty()); ++i) {
+                const QString s = lib->get(i).value("slug").toString();
+                const int n = lib->codeOf(s).size();
+                if (big.isEmpty() && n > 10500) big = s;
+                if (small.isEmpty() && n > 2000 && n < 6000) small = s;
+            }
+            check(code && flick && !big.isEmpty() && !small.isEmpty(), QString("long and short examples (%1, %2)").arg(big, small));
+            if (code && flick && !big.isEmpty() && !small.isEmpty()) {
+                const QString was = editor->property("slug").toString();
+                QMetaObject::invokeMethod(editor, "openShader", Q_ARG(QVariant, big));
+                waitFor([] { return false; }, 150);
+                flick->setProperty("contentY", 600);
+                waitFor([] { return false; }, 150);
+                QMetaObject::invokeMethod(editor, "openShader", Q_ARG(QVariant, small));
+                waitFor([] { return false; }, 150);
+                const qreal cy = flick->property("contentY").toReal();
+                const QImage img = win->grabWindow();
+                const qreal k = img.width() / qreal(win->width());
+                // Lines 1-20 of the code, past the gutter: count text-coloured pixels per line.
+                const QPointF o = code->mapToScene(QPointF(0, 0));
+                const qreal lh = code->property("lineH").toReal();
+                const QColor bg = img.pixelColor(int((o.x() + flick->width() - 60) * k), int((o.y() + 3 * lh) * k));
+                int painted = 0, withText = 0;
+                const QStringList lines = lib->codeOf(small).split('\n');
+                for (int l = 0; l < 20 && l < lines.size(); ++l) {
+                    if (lines[l].trimmed().isEmpty()) continue;
+                    ++withText;
+                    int lit = 0;
+                    for (int y = int((o.y() + l * lh + 2) * k); y < int((o.y() + (l + 1) * lh - 2) * k); ++y)
+                        for (int x = int(o.x() * k); x < int((o.x() + 200) * k) && x < img.width(); ++x) {
+                            const QColor c = img.pixelColor(x, y);
+                            if (qAbs(c.red() - bg.red()) + qAbs(c.green() - bg.green()) + qAbs(c.blue() - bg.blue()) > 90) ++lit;
+                        }
+                    if (lit > 3) ++painted;
+                }
+                if (const QString sd = qEnvironmentVariable("SHADY_SHOTS"); !sd.isEmpty()) img.save(sd + "/editor-reopen-short.png");
+                check(cy == 0 && withText > 5 && painted == withText,
+                      QString("a short shader opened after a scrolled long one paints its top lines (%1/%2, contentY %3)")
+                          .arg(painted).arg(withText).arg(cy));
+                QMetaObject::invokeMethod(editor, "openShader", Q_ARG(QVariant, was));
+            }
+        }
         key(win, Qt::Key_Escape);
         waitFor([&] { return !editor->isVisible(); }, 2000);
         check(!editor->isVisible(), "editor closes");
@@ -1708,6 +1818,165 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
         QFile::remove(tdir + "/colors.toml");
         writeTheme("background = \"#1a1b26\"\nforeground = \"#c0caf5\"\naccent = \"#7aa2f7\"\ncolor1 = \"#f7768e\"\n");
         QMetaObject::invokeMethod(th, "refresh");
+    }
+    {   // Warnings, first-error scroll, and sideways scroll for long lines.
+        QObject *th = qvariant_cast<QObject *>(qmlContext(editor)->contextProperty("theme"));
+        auto compileNow = [&] {
+            QMetaObject::invokeMethod(code, "forceActiveFocus");
+            key(win, Qt::Key_Return, "", Qt::ControlModifier);
+            waitFor([&] { return !editor->property("compiling").toBool(); }, 20000);
+            waitFor([] { return false; }, 150);
+        };
+        auto visCount = [&](const char *name) {
+            int n = 0;
+            for (QQuickItem *i : allItems(editor))
+                if (i->objectName() == QLatin1String(name) && i->isVisible()) ++n;
+            return n;
+        };
+        const QString warnSrc = "#extension GL_KHR_made_up : enable\nvoid mainImage(out vec4 o, in vec2 p) { o = vec4(1.0); }\n";
+        code->setProperty("text", warnSrc);
+        compileNow();
+        const QVariantList werr = editor->property("errors").toList();
+        check(editor->property("lastOk").toBool() && editor->property("hasIssues").toBool()
+              && werr.size() == 1 && werr[0].toMap().value("severity") == "warning"
+              && editor->property("errorSummary").toString() == "1 warning · line 1"
+              && visCount("warningLineTint") == 1 && visCount("errorLineTint") == 0,
+              QString("warning-only: listed and yellow-marked, still compiles (ok=%1 n=%2 sum=%3 wt=%4 et=%5)")
+                  .arg(editor->property("lastOk").toBool()).arg(werr.size())
+                  .arg(editor->property("errorSummary").toString()).arg(visCount("warningLineTint")).arg(visCount("errorLineTint")));
+        {
+            QQuickItem *wt = nullptr;
+            for (QQuickItem *i : allItems(editor))
+                if (i->objectName() == "warningLineTint" && i->isVisible()) wt = i;
+            const QColor yc = th ? th->property("warning").value<QColor>() : QColor();
+            const QColor tc = wt ? wt->property("color").value<QColor>() : QColor();
+            check(wt && tc.alphaF() > 0.03 && tc.red() == yc.red() && tc.blue() == yc.blue(),
+                  QString("warning tint uses the theme warning colour (%1 vs %2)").arg(tc.name(), yc.name()));
+        }
+        shotAs("warning-only");
+        const QString mixedSrc = "#extension GL_KHR_made_up : enable\nvoid mainImage(out vec4 o, in vec2 p) {\n    o = vec4(undefinedThing);\n}\n";
+        code->setProperty("text", mixedSrc);
+        compileNow();
+        const QVariantList merr = editor->property("errors").toList();
+        check(!editor->property("lastOk").toBool() && merr.size() >= 2
+              && merr[0].toMap().value("severity") == "error" && merr.last().toMap().value("severity") == "warning"
+              && editor->property("errorSummary").toString() == "1 error · 1 warning"
+              && visCount("errorLineTint") == 1 && visCount("warningLineTint") == 1,
+              QString("error+warning: error first, both marked, error wins on the summary (%1 n=%2 et=%3 wt=%4)")
+                  .arg(editor->property("errorSummary").toString()).arg(merr.size())
+                  .arg(visCount("errorLineTint")).arg(visCount("warningLineTint")));
+        shotAs("error-and-warning");
+        const int posBeforeEdit = code->property("cursorPosition").toInt();
+        Q_UNUSED(posBeforeEdit);
+        code->setProperty("text", "void mainImage(out vec4 o, in vec2 p)\n{\n    o = vec4(1.0);\n}\n");
+        waitFor([] { return false; }, 80);
+        check(!editor->property("upToDate").toBool() && visCount("errorLineTint") == 0 && visCount("warningLineTint") == 0,
+              "markers clear as soon as you edit, like errors");
+        compileNow();
+        check(editor->property("lastOk").toBool() && !editor->property("hasIssues").toBool(), "a clean compile clears warnings too");
+
+        // Already-visible error: do not jump the viewport.
+        auto *flick = editor->findChild<QQuickItem *>("codeFlick");
+        code->setProperty("text", "void mainImage(out vec4 o, in vec2 p)\n{\n    o = vec4(1.0)\n}\n");
+        if (flick) flick->setProperty("contentY", 0);
+        compileNow();
+        const qreal y0 = flick ? flick->property("contentY").toReal() : -1;
+        check(editor->property("errorLine").toInt() == 4 && visCount("errorLineTint") == 1
+              && y0 == 0, QString("already-visible error does not scroll (contentY=%1)").arg(y0));
+
+        // Error below the fold: scroll it into view, leave cursor and focus alone.
+        QString deep = "void mainImage(out vec4 o, in vec2 p)\n{\n";
+        for (int i = 0; i < 40; ++i) deep += QString("    // padding line %1 so the error sits below the fold\n").arg(i);
+        deep += "    float a = thisIdentifierIsUndefinedAndTheLineIsAlsoVeryLongSoItWillClipWithoutHorizontalScroll();\n    o = vec4(a);\n}\n";
+        code->setProperty("text", deep);
+        QMetaObject::invokeMethod(code, "forceActiveFocus");
+        const int pos0 = code->property("cursorPosition").toInt();
+        if (flick) flick->setProperty("contentY", 0);
+        key(win, Qt::Key_Return, "", Qt::ControlModifier);
+        waitFor([&] { return !editor->property("compiling").toBool(); }, 20000);
+        waitFor([] { return false; }, 150);
+        const int el = editor->property("errorLine").toInt();
+        QQuickItem *et = nullptr;
+        for (QQuickItem *i : allItems(editor))
+            if (i->objectName() == "errorLineTint" && i->isVisible()) et = i;
+        bool inView = false;
+        if (et && flick) {
+            const qreal y = et->y(), h = et->height(), cy = flick->property("contentY").toReal(), fh = flick->height();
+            inView = y >= cy && y + h <= cy + fh;
+        }
+        check(el > 20 && inView && code->property("cursorPosition").toInt() == pos0 && code->property("activeFocus").toBool(),
+              QString("first error (line %1) is scrolled into view without moving the cursor or focus (inView=%2 pos %3->%4)")
+                  .arg(el).arg(inView).arg(pos0).arg(code->property("cursorPosition").toInt()));
+        shotAs("first-error-scrolled");
+
+        // Sideways scroll: content is wider than the pane; the gutter stays put.
+        check(flick && flick->property("contentWidth").toReal() > flick->width() + 40,
+              QString("long line makes the editor scroll sideways (content %1 pane %2)")
+                  .arg(flick ? flick->property("contentWidth").toReal() : 0).arg(flick ? flick->width() : 0));
+        auto *gutter = editor->findChild<QQuickItem *>("gutter");
+        const qreal gx0 = gutter ? gutter->mapToScene(QPointF(0, 0)).x() : 0;
+        const qreal x0 = flick ? flick->property("contentX").toReal() : 0;
+        if (flick) flick->setProperty("contentX", 80);
+        waitFor([] { return false; }, 50);
+        const qreal gx1 = gutter ? gutter->mapToScene(QPointF(0, 0)).x() : -1;
+        check(flick && flick->property("contentX").toReal() >= 79 && qAbs(gx1 - gx0) < 1,
+              QString("gutter stays fixed while the text scrolls sideways (gutter %1->%2, contentX %3->%4)")
+                  .arg(gx0).arg(gx1).arg(x0).arg(flick ? flick->property("contentX").toReal() : -1));
+        shotAs("long-line-hscroll");
+        if (flick) flick->setProperty("contentX", 0);
+
+        // Back to column 0 from the end of a long line (Home): the cursor must land right of
+        // the fixed gutter, not under it (PR #11: the view stopped one gutter short of the left).
+        if (flick && gutter) {
+            const int eol = deep.indexOf("\n", deep.indexOf("thisIdentifierIsUndefined"));
+            QMetaObject::invokeMethod(code, "forceActiveFocus");
+            code->setProperty("cursorPosition", eol);
+            waitFor([] { return false; }, 30);
+            const qreal xEnd = flick->property("contentX").toReal();
+            key(win, Qt::Key_Home);
+            waitFor([] { return false; }, 30);
+            const QRectF cr = code->property("cursorRectangle").toRectF();
+            const qreal cx = code->property("x").toReal() + cr.x() - flick->property("contentX").toReal();
+            check(xEnd > 40 && flick->property("contentX").toReal() == 0 && cx >= gutter->width(),
+                  QString("Home from the end of a long line scrolls all the way left, cursor clear of the gutter "
+                          "(contentX %1->%2, cursor at %3, gutter %4)")
+                      .arg(xEnd).arg(flick->property("contentX").toReal()).arg(cx).arg(gutter->width()));
+            shotAs("long-line-home");
+            // Left arrow past the left edge, from a scrolled view: same rule.
+            code->setProperty("cursorPosition", eol);
+            waitFor([] { return false; }, 30);
+            const int lineStart = deep.lastIndexOf("\n", eol - 1) + 1;
+            code->setProperty("cursorPosition", lineStart + 3);
+            waitFor([] { return false; }, 30);
+            key(win, Qt::Key_Left);
+            waitFor([] { return false; }, 30);
+            const QRectF cr2 = code->property("cursorRectangle").toRectF();
+            const qreal cx2 = code->property("x").toReal() + cr2.x() - flick->property("contentX").toReal();
+            check(cx2 >= gutter->width() && cx2 < flick->width(),
+                  QString("cursor near column 0 stays visible right of the gutter (at %1, gutter %2)").arg(cx2).arg(gutter->width()));
+        }
+
+        // Pointer shapes: I-beam over the code (also below the text) and over fields; arrow on the
+        // gutter. Offscreen has no real cursor, so check which hover handler is hovered and its shape.
+        if (flick && gutter) {
+            auto *ib = editor->findChild<QObject *>("codeIBeam");
+            auto *ga = editor->findChild<QObject *>("gutterArrow");
+            auto *nameIn = nameF ? nameF->property("input").value<QQuickItem *>() : nullptr;
+            auto *fb = nameF ? nameF->findChild<QObject *>("fieldIBeam") : nullptr;
+            auto at = [&](QQuickItem *it, QPointF local) { mouse(win, it->mapToScene(local), QEvent::MouseMove); waitFor([] { return false; }, 30); };
+            auto hov = [](QObject *h) { return h && h->property("hovered").toBool(); };
+            at(flick, QPointF(flick->width() / 2, 20));
+            const bool onCode = hov(ib) && !hov(ga);
+            at(gutter, QPointF(gutter->width() / 2, 20));
+            const bool onGutter = hov(ga);
+            bool onPad = false;
+            if (nameIn) { at(nameIn->parentItem(), QPointF(3, 10)); onPad = hov(fb); }
+            check(onCode && onGutter && onPad && ib->property("cursorShape").toInt() == Qt::IBeamCursor
+                  && ga->property("cursorShape").toInt() == Qt::ArrowCursor && fb->property("cursorShape").toInt() == Qt::IBeamCursor,
+                  QString("pointer: I-beam over the code (%1) and a field's padding (%2), arrow on the gutter (%3)")
+                      .arg(onCode).arg(onPad).arg(onGutter));
+            mouse(win, QPointF(1, 1), QEvent::MouseMove); // park the pointer out of the way
+        }
     }
     // Burn-in heatmap (ctrl+h) and liveliness of real shaders in the editor preview.
     {

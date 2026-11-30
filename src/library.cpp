@@ -556,7 +556,15 @@ const ShippedExample kShipped[] = {
     {"warp-tunnel", "8de50e947fd6cf2318d2b7d78ca4a2ebe5adee4b", true},
     {"crouwel-new-alphabet", "2547359042e1e681b2f8a0d25a8912bfdb668e40", true},
 };
-const char *const kExamples[] = {"northern-veil", "plasma-drift", "cell-garden", "warp-tunnel", "crouwel-new-alphabet", "pixel-arcade"};
+const char *const kExamples[] = {
+    "northern-veil", "plasma-drift", "cell-garden", "warp-tunnel",
+    "crouwel-new-alphabet", "pixel-arcade",
+    "rain-rings-on-a-pond", "river-riffle-over-cobbles", "deep-water-swell",
+    "kelvin-ship-wake", "shoreline-swash", "shore-break",
+    "fish-scales", "beetle-wing-cases", "butterfly-wing-scales",
+    "labradorite", "star-sapphire", "quartz-geode", "bismuth-hopper-crystal",
+    "stress-fringes", "calcite-double-imaging", "translucent-watermark",
+};
 const char *const kOriginalExamples[] = {"northern-veil", "plasma-drift", "cell-garden", "warp-tunnel"};
 
 QString sha1(const QString &code)
@@ -575,10 +583,11 @@ void Library::seedIfEmpty() { syncExamples(); }
 
 void Library::syncExamples()
 {
-    // Small shaders written for Shady (MIT, same as the app), never other
-    // people's. Seeded on first run; on later runs untouched copies follow
-    // the bundled version, edited ones are left alone, and examples the user
-    // deleted stay deleted (examples.list remembers every one ever seeded).
+    // Bundled examples, all MIT. Some were written for Shady; the GLSL Studies
+    // pack is from Gökay Aydoğan (see examples/glsl-studies/). Seeded on first
+    // run; on later runs untouched copies follow the bundled version, edited
+    // ones are left alone, and examples the user deleted stay deleted
+    // (examples.list remembers every one ever seeded).
     const QString marker = m_dataDir + QStringLiteral("/.seeded");
     const QString listFile = m_dataDir + QStringLiteral("/examples.list");
     const bool fresh = !QFileInfo::exists(marker) && QDir(shadersDir()).isEmpty();
@@ -955,10 +964,11 @@ void Library::compileDraft(const QString &code, const QVariantList &channels)
     QString t;
     for (int c = 0; c < 4; ++c)
         t += c < channels.size() && Textures::is3d(channels[c].toMap().value("source").toString()) ? u'3' : u'2';
-    const QString cached = m_compiler.cachedPath(code, t);
-    if (!cached.isEmpty()) {
-        QMetaObject::invokeMethod(this, [this, cached, code, t] { emit draftCompiled(true, QUrl::fromLocalFile(cached), 0, {}, code, t, {}); },
-                                  Qt::QueuedConnection);
+    CompileResult cached;
+    if (m_compiler.loadCached(code, t, cached)) {
+        QMetaObject::invokeMethod(this, [this, cached] {
+            emit draftCompiled(true, QUrl::fromLocalFile(cached.qsbPath), 0, {}, cached.user, cached.types, cached.errors);
+        }, Qt::QueuedConnection);
         return;
     }
     m_compiler.enqueue(m_draftId, code, t);

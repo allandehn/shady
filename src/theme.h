@@ -24,6 +24,8 @@ class Theme : public QObject
     Q_PROPERTY(QColor muted READ muted NOTIFY changed)
     Q_PROPERTY(QColor accent READ accent NOTIFY changed)
     Q_PROPERTY(QColor error READ error NOTIFY changed)
+    // Compile-warning marker: Omarchy color3 (same as the editor's yellow).
+    Q_PROPERTY(QColor warning READ warning NOTIFY changed)
     // Syntax colours (the code editor only): colors.toml color3/4/5/6, orange
     // between red and yellow.
     Q_PROPERTY(QColor yellow MEMBER m_yellow NOTIFY changed)
@@ -56,6 +58,7 @@ public:
     QColor muted() const;
     QColor accent() const { return m_accent; }
     QColor error() const { return m_error; }
+    QColor warning() const { return m_yellow; }
     QColor yellow() const { return m_yellow; }
     QColor blue() const { return m_blue; }
     QColor magenta() const { return m_magenta; }

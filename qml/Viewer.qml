@@ -189,7 +189,7 @@ FocusScope {
                     required property var modelData
                     required property int index
                     objectName: "captionHint"
-                    readonly property real baselineOffset: k.baselineOffset
+                    baselineOffset: k.baselineOffset
                     Label { text: " · "; color: "#8c95c0"; font.pixelSize: hintRow.fs; visible: capHint.index > 0 && capHint.x > 0
                             style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.45) }
                     Label { id: k; text: modelData[0]; font.bold: true; font.pixelSize: hintRow.fs

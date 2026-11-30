@@ -10,11 +10,8 @@ endif()
 # User shaders are compiled at runtime by Qt's `qsb` tool (qt6-shadertools),
 # run as a separate process, so the app never links glslang.
 find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Quick Network LinguistTools ShaderTools)
-# rhi/qshader.h and rhi/qrhi.h are semi-public API; Debian ships them in
-# qt6-base-private-dev. Qt >= 6.9 also needs GuiPrivate in find_package.
-if(Qt6_VERSION VERSION_GREATER_EQUAL 6.9)
-    find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
-endif()
+# Stay on public Qt APIs only. Linking GuiPrivate (rhi/qrhi.h, rhi/qshader.h)
+# ties the binary to one Qt build, so a minor-version bump can crash it.
 qt_standard_project_setup(REQUIRES 6.6)
 qt_policy(SET QTP0004 NEW)
 
@@ -42,12 +39,25 @@ qt_add_qml_module(shady
     qml/Editor.qml qml/Field.qml qml/Channel.qml qml/ChannelPicker.qml qml/Benchmark.qml qml/LivelyMaker.qml qml/Icon.qml
 )
 
+# Bytecode only, no AOT C++. qmlcachegen's AOT C++ pulls QQmlPrivate symbols
+# versioned Qt_6_PRIVATE_API, which can crash after a Qt minor-version bump.
+# The bytecode stays in the binary, so a first launch does not compile QML from source.
+set_target_properties(shady PROPERTIES QT_QMLCACHEGEN_ARGUMENTS "--only-bytecode")
+
 qt_add_resources(shady "examples"
   PREFIX "/"
   FILES
     examples/northern-veil.glsl examples/plasma-drift.glsl
     examples/cell-garden.glsl examples/warp-tunnel.glsl
     examples/crouwel-new-alphabet.glsl examples/pixel-arcade.glsl
+    examples/rain-rings-on-a-pond.glsl examples/river-riffle-over-cobbles.glsl
+    examples/deep-water-swell.glsl examples/kelvin-ship-wake.glsl
+    examples/shoreline-swash.glsl examples/shore-break.glsl
+    examples/fish-scales.glsl examples/beetle-wing-cases.glsl
+    examples/butterfly-wing-scales.glsl examples/labradorite.glsl
+    examples/star-sapphire.glsl examples/quartz-geode.glsl
+    examples/bismuth-hopper-crystal.glsl examples/stress-fringes.glsl
+    examples/calcite-double-imaging.glsl examples/translucent-watermark.glsl
 )
 # The 0.2.0 Crouwel source, for the example-update self-test.
 qt_add_resources(shady "selftest_fixtures"
@@ -71,7 +81,7 @@ qt_add_resources(shady "appicon" PREFIX "/icons" BASE data/icons/hicolor FILES
     data/icons/hicolor/shady-256.png)
 qt_add_resources(shady "translations" PREFIX "/i18n" BASE "${CMAKE_CURRENT_BINARY_DIR}" FILES ${shady_qm})
 
-target_link_libraries(shady PRIVATE Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Quick Qt6::Network)
+target_link_libraries(shady PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::Network)
 target_include_directories(shady PRIVATE src)
 include(GNUInstallDirs)
 install(TARGETS shady RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -85,3 +95,9 @@ endforeach()
 install(FILES data/icons/hicolor/shady.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/shady)
 install(FILES README.md DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/shady)
+# Notices for the bundled GLSL Studies examples (the shaders themselves are in the binary).
+install(FILES
+    examples/glsl-studies/LICENSE
+    examples/glsl-studies/THIRD_PARTY_NOTICES.md
+    examples/glsl-studies/README.md
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/shady/glsl-studies)
