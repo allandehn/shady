@@ -1,4 +1,5 @@
 #include <QPointer>
+#include <QProcess>
 #include <QCursor>
 #include <QCryptographicHash>
 #include <QRegularExpression>
@@ -29,7 +30,6 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTimer>
-#include <rhi/qshader.h>
 #include <cstdio>
 #include <functional>
 #include <memory>
@@ -97,19 +97,23 @@ int runSelfTest()
     check(r.ok && QFile::exists(r.qsbPath), "user shader compiles via qsb (precision dropped, 'sample' renamed)");
     check(c.cachedPath(goodNoTex) == r.qsbPath, "compiled shader is cached by source hash");
     if (r.ok) {
-        QFile f(r.qsbPath);
-        check(f.open(QIODevice::ReadOnly), "test can open " + f.fileName());
-        const QShader s = QShader::fromSerialized(f.readAll());
-        bool spirv = false, glsl = false, t = false, res = false;
-        for (const QShaderKey &k : s.availableShaders()) {
-            spirv |= k.source() == QShader::SpirvShader;
-            glsl |= k.source() == QShader::GlslShader;
-        }
-        for (const auto &b : s.description().uniformBlocks())
-            for (const auto &mm : b.members) { t |= mm.name == "iTime"; res |= mm.name == "iResolution"; }
-        check(s.isValid() && s.stage() == QShader::FragmentStage, "qsb is a fragment shader");
-        check(spirv && glsl, "qsb has SPIR-V (Vulkan) and GLSL (OpenGL)");
-        check(t && res, "uniform block has iTime and iResolution");
+        // qsb --dump is public CLI (qt6-shadertools); avoid QShader / GuiPrivate.
+        QProcess dump;
+        dump.start(Compiler::qsbTool(), {QStringLiteral("--dump"), r.qsbPath});
+        const bool ran = dump.waitForFinished(30000) && dump.exitStatus() == QProcess::NormalExit
+                      && dump.exitCode() == 0;
+        check(ran, "qsb --dump ran");
+        const QString out = QString::fromUtf8(dump.readAllStandardOutput() + dump.readAllStandardError());
+        const int reflAt = out.indexOf(QLatin1String("Reflection info:"));
+        const int shader0 = out.indexOf(QLatin1String("\nShader 0:"), reflAt);
+        const QString refl = reflAt >= 0
+            ? out.mid(reflAt, (shader0 > reflAt ? shader0 : out.size()) - reflAt)
+            : QString();
+        check(out.contains(QLatin1String("Stage: Fragment")), "qsb is a fragment shader");
+        check(out.contains(QLatin1String("SPIR-V")) && out.contains(QLatin1String("GLSL")),
+              "qsb has SPIR-V (Vulkan) and GLSL (OpenGL)");
+        check(refl.contains(QLatin1String("\"iTime\"")) && refl.contains(QLatin1String("\"iResolution\"")),
+              "uniform block has iTime and iResolution");
     }
     const QString broken = "void mainImage(out vec4 o, in vec2 p)\n{\n  o = vec4(1.0);\n  float x = undefinedThing;\n}\n";
     r = c.compileSync(broken);

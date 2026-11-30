@@ -5,12 +5,17 @@
 #include <QImage>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QOpenGLContext>
+#include <QOpenGLFunctions>
 #include <QQuickWindow>
 #include <QRegularExpression>
+#include <QSGRendererInterface>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QVulkanInstance>
-#include <rhi/qrhi.h>
+#if QT_CONFIG(vulkan) && __has_include(<vulkan/vulkan.h>)
+#include <QVulkanFunctions>
+#endif
 #include <cstdio>
 #include "library.h"
 #include "selftest.h"
@@ -33,6 +38,40 @@ static void pickGraphicsApi()
     }
 #endif
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
+}
+
+// GPU / renderer name from public Qt APIs (not QRhi::driverInfo).
+static QString graphicsDeviceName(QQuickWindow *win)
+{
+    auto *ri = win->rendererInterface();
+    if (!ri) return {};
+    const auto api = ri->graphicsApi();
+    if (api == QSGRendererInterface::OpenGL) {
+        auto *ctx = static_cast<QOpenGLContext *>(
+            ri->getResource(win, QSGRendererInterface::OpenGLContextResource));
+        if (!ctx) ctx = QOpenGLContext::currentContext();
+        if (ctx) {
+            if (QOpenGLFunctions *fn = ctx->functions()) {
+                if (const GLubyte *s = fn->glGetString(GL_RENDERER))
+                    return QString::fromUtf8(reinterpret_cast<const char *>(s));
+            }
+        }
+        return {};
+    }
+#if QT_CONFIG(vulkan) && __has_include(<vulkan/vulkan.h>)
+    if (api == QSGRendererInterface::Vulkan) {
+        void *physPtr = ri->getResource(win, QSGRendererInterface::PhysicalDeviceResource);
+        QVulkanInstance *inst = win->vulkanInstance();
+        if (physPtr && inst) {
+            if (QVulkanFunctions *fn = inst->functions()) {
+                VkPhysicalDeviceProperties props{};
+                fn->vkGetPhysicalDeviceProperties(*static_cast<VkPhysicalDevice *>(physPtr), &props);
+                return QString::fromUtf8(props.deviceName);
+            }
+        }
+    }
+#endif
+    return {};
 }
 
 int main(int argc, char *argv[])
@@ -107,8 +146,7 @@ int main(int argc, char *argv[])
     });
     // Detect software rendering (llvmpipe & co): note it once, start at minimum.
     QObject::connect(win, &QQuickWindow::sceneGraphInitialized, &theme, [win, &theme] {
-        QString dev;
-        if (QRhi *rhi = win->rhi()) dev = QString::fromUtf8(rhi->driverInfo().deviceName);
+        const QString dev = graphicsDeviceName(win);
         const QString force = qEnvironmentVariable("SHADY_SOFTWARE");
         const bool sw = force.isEmpty() ? QRegularExpression(QStringLiteral("llvmpipe|softpipe|lavapipe|swiftshader"),
                                                              QRegularExpression::CaseInsensitiveOption).match(dev).hasMatch()
