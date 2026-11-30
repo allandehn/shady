@@ -3,6 +3,7 @@
 // precompiled rules run per block by QSyntaxHighlighter (light on potatoes).
 //   GlslHighlighter { document: code.textDocument; colors: theme }
 #include <QPointer>
+#include <QQuickItem>
 #include <QQuickTextDocument>
 #include <QSyntaxHighlighter>
 #include <QtQml/qqmlregistration.h>
@@ -30,10 +31,12 @@ signals:
 
 private slots:
     void recolour();
+    void renderWhole();
 
 private:
     class Impl;
     QPointer<QQuickTextDocument> m_qdoc;
+    QPointer<QQuickItem> m_edit; // the TextEdit that owns m_qdoc
     QPointer<QObject> m_theme;
     Impl *m_hl = nullptr;
 };

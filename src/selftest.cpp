@@ -1522,6 +1522,53 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
         auto *cb = editor->findChild<QQuickItem *>("compileButton");
         check(editor->isVisible() && cb && cb->property("radius").toInt() == 4, "editor compile button uses min(R, 4)");
         themeShot("editor");
+        {   // A long shader (> 10000 chars: Qt renders only the visible blocks), scrolled,
+            // then a short one: its top lines must be painted (PR #11 blank-lines bug).
+            auto *code = editor->findChild<QQuickItem *>("code");
+            auto *flick = editor->findChild<QQuickItem *>("codeFlick");
+            QString big, small;
+            for (int i = 0; i < lib->count() && (big.isEmpty() || small.isEmpty()); ++i) {
+                const QString s = lib->get(i).value("slug").toString();
+                const int n = lib->codeOf(s).size();
+                if (big.isEmpty() && n > 10500) big = s;
+                if (small.isEmpty() && n > 2000 && n < 6000) small = s;
+            }
+            check(code && flick && !big.isEmpty() && !small.isEmpty(), QString("long and short examples (%1, %2)").arg(big, small));
+            if (code && flick && !big.isEmpty() && !small.isEmpty()) {
+                const QString was = editor->property("slug").toString();
+                QMetaObject::invokeMethod(editor, "openShader", Q_ARG(QVariant, big));
+                waitFor([] { return false; }, 150);
+                flick->setProperty("contentY", 600);
+                waitFor([] { return false; }, 150);
+                QMetaObject::invokeMethod(editor, "openShader", Q_ARG(QVariant, small));
+                waitFor([] { return false; }, 150);
+                const qreal cy = flick->property("contentY").toReal();
+                const QImage img = win->grabWindow();
+                const qreal k = img.width() / qreal(win->width());
+                // Lines 1-20 of the code, past the gutter: count text-coloured pixels per line.
+                const QPointF o = code->mapToScene(QPointF(0, 0));
+                const qreal lh = code->property("lineH").toReal();
+                const QColor bg = img.pixelColor(int((o.x() + flick->width() - 60) * k), int((o.y() + 3 * lh) * k));
+                int painted = 0, withText = 0;
+                const QStringList lines = lib->codeOf(small).split('\n');
+                for (int l = 0; l < 20 && l < lines.size(); ++l) {
+                    if (lines[l].trimmed().isEmpty()) continue;
+                    ++withText;
+                    int lit = 0;
+                    for (int y = int((o.y() + l * lh + 2) * k); y < int((o.y() + (l + 1) * lh - 2) * k); ++y)
+                        for (int x = int(o.x() * k); x < int((o.x() + 200) * k) && x < img.width(); ++x) {
+                            const QColor c = img.pixelColor(x, y);
+                            if (qAbs(c.red() - bg.red()) + qAbs(c.green() - bg.green()) + qAbs(c.blue() - bg.blue()) > 90) ++lit;
+                        }
+                    if (lit > 3) ++painted;
+                }
+                if (const QString sd = qEnvironmentVariable("SHADY_SHOTS"); !sd.isEmpty()) img.save(sd + "/editor-reopen-short.png");
+                check(cy == 0 && withText > 5 && painted == withText,
+                      QString("a short shader opened after a scrolled long one paints its top lines (%1/%2, contentY %3)")
+                          .arg(painted).arg(withText).arg(cy));
+                QMetaObject::invokeMethod(editor, "openShader", Q_ARG(QVariant, was));
+            }
+        }
         key(win, Qt::Key_Escape);
         waitFor([&] { return !editor->isVisible(); }, 2000);
         check(!editor->isVisible(), "editor closes");

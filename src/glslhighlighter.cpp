@@ -92,6 +92,17 @@ void GlslHighlighter::setDocument(QQuickTextDocument *d)
 {
     if (d == m_qdoc) return;
     m_qdoc = d;
+    if (m_edit) disconnect(m_edit, nullptr, this, nullptr);
+    m_edit = d ? qobject_cast<QQuickItem *>(d->parent()) : nullptr;
+    // Qt 6.12's TextEdit only renders the visible blocks once its text passes
+    // 10000 chars, and its bookkeeping loses the blocks above the old viewport
+    // when the text is then replaced (the editor reuses one TextEdit for every
+    // shader): lines stay blank until edited. Shaders are small enough to always
+    // render whole, so drop the flag setText() turns on, before the next frame.
+    if (m_edit) {
+        connect(m_edit, SIGNAL(textChanged()), this, SLOT(renderWhole()), Qt::QueuedConnection);
+        renderWhole();
+    }
     setTextDocument(d ? d->textDocument() : nullptr);
     emit documentChanged();
 }
@@ -100,6 +111,12 @@ void GlslHighlighter::setTextDocument(QTextDocument *d)
 {
     m_hl->setDocument(d);
     if (d) m_hl->rehighlight(); // now, not on the next event loop pass (no flash of plain text)
+}
+
+void GlslHighlighter::renderWhole()
+{
+    if (m_edit && (m_edit->flags() & QQuickItem::ItemObservesViewport))
+        m_edit->setFlag(QQuickItem::ItemObservesViewport, false);
 }
 
 void GlslHighlighter::setTheme(QObject *t)
