@@ -9,6 +9,7 @@
 - Editor: opening a short shader after scrolling a long one (over 10 000 characters) no longer leaves its top lines blank. Qt 6.12 draws only the visible lines of a long text and lost the ones above when the text was replaced; the editor now always draws the whole shader.
 - Editor: Home and ← from the end of a long line scroll all the way back to the left, with the cursor clear of the line numbers.
 - Editor: the text (I-beam) pointer over the whole code pane and over every field including its padding; the line numbers keep the arrow. Clicking below the last line puts the cursor there.
+- Testing: scripts/isolated-session.sh runs a command on a private D-Bus that can't start desktop services, so a test run no longer leaves "Process crashed: xdg-desktop-portal-hyprland" or AT-SPI warnings behind (same script as OmaEar's).
 
 ## 0.3.0
 
