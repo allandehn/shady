@@ -10,7 +10,6 @@ Rectangle {
     property string keyHint: ""
     property bool primary: false
     property string tone: ""
-    property bool enabled: true
     readonly property color toneColor: tone === "urgent" ? ui.urgent : ui.accent
     signal clicked()
     implicitWidth: row.implicitWidth + 28
