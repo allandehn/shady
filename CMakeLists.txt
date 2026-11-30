@@ -39,6 +39,11 @@ qt_add_qml_module(shady
     qml/Editor.qml qml/Field.qml qml/Channel.qml qml/ChannelPicker.qml qml/Benchmark.qml qml/LivelyMaker.qml qml/Icon.qml
 )
 
+# Bytecode only, no AOT C++. qmlcachegen's AOT C++ pulls QQmlPrivate symbols
+# versioned Qt_6_PRIVATE_API, which can crash after a Qt minor-version bump.
+# The bytecode stays in the binary, so a first launch does not compile QML from source.
+set_target_properties(shady PROPERTIES QT_QMLCACHEGEN_ARGUMENTS "--only-bytecode")
+
 qt_add_resources(shady "examples"
   PREFIX "/"
   FILES
