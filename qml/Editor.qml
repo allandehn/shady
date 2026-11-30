@@ -223,9 +223,12 @@ FocusScope {
                     const maxY = Math.max(0, contentHeight - height)
                     if (y < contentY) contentY = Math.max(0, y)
                     else if (y + h + 60 > contentY + height) contentY = Math.min(maxY, y + h + 60 - height)
+                    // The fixed gutter covers the left edge of the pane, so the text's
+                    // visible area starts at its right edge, not at contentX.
+                    const left = gutterLayer.width + pad
                     const x = code.x + r.x, w = Math.max(1, r.width)
                     const maxX = Math.max(0, contentWidth - width)
-                    if (x < contentX + pad) contentX = Math.max(0, x - pad)
+                    if (x < contentX + left) contentX = Math.max(0, x - left)
                     else if (x + w + 16 > contentX + width) contentX = Math.min(maxX, x + w + 16 - width)
                 }
                 WheelHandler {

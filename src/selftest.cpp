@@ -1924,6 +1924,37 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
                   .arg(gx0).arg(gx1).arg(x0).arg(flick ? flick->property("contentX").toReal() : -1));
         shotAs("long-line-hscroll");
         if (flick) flick->setProperty("contentX", 0);
+
+        // Back to column 0 from the end of a long line (Home): the cursor must land right of
+        // the fixed gutter, not under it (PR #11: the view stopped one gutter short of the left).
+        if (flick && gutter) {
+            const int eol = deep.indexOf("\n", deep.indexOf("thisIdentifierIsUndefined"));
+            QMetaObject::invokeMethod(code, "forceActiveFocus");
+            code->setProperty("cursorPosition", eol);
+            waitFor([] { return false; }, 30);
+            const qreal xEnd = flick->property("contentX").toReal();
+            key(win, Qt::Key_Home);
+            waitFor([] { return false; }, 30);
+            const QRectF cr = code->property("cursorRectangle").toRectF();
+            const qreal cx = code->property("x").toReal() + cr.x() - flick->property("contentX").toReal();
+            check(xEnd > 40 && flick->property("contentX").toReal() == 0 && cx >= gutter->width(),
+                  QString("Home from the end of a long line scrolls all the way left, cursor clear of the gutter "
+                          "(contentX %1->%2, cursor at %3, gutter %4)")
+                      .arg(xEnd).arg(flick->property("contentX").toReal()).arg(cx).arg(gutter->width()));
+            shotAs("long-line-home");
+            // Left arrow past the left edge, from a scrolled view: same rule.
+            code->setProperty("cursorPosition", eol);
+            waitFor([] { return false; }, 30);
+            const int lineStart = deep.lastIndexOf("\n", eol - 1) + 1;
+            code->setProperty("cursorPosition", lineStart + 3);
+            waitFor([] { return false; }, 30);
+            key(win, Qt::Key_Left);
+            waitFor([] { return false; }, 30);
+            const QRectF cr2 = code->property("cursorRectangle").toRectF();
+            const qreal cx2 = code->property("x").toReal() + cr2.x() - flick->property("contentX").toReal();
+            check(cx2 >= gutter->width() && cx2 < flick->width(),
+                  QString("cursor near column 0 stays visible right of the gutter (at %1, gutter %2)").arg(cx2).arg(gutter->width()));
+        }
     }
     // Burn-in heatmap (ctrl+h) and liveliness of real shaders in the editor preview.
     {
