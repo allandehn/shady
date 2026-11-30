@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Sixteen new examples ported from Gökay Aydoğan's [GLSL Studies](https://github.com/gokayfem/glsl-studies) (MIT): water, wings, scales, gems and optics, twenty-two examples in all. Their licence and third-party notices are installed with the package. Examples you deleted or put in the Trash stay there.
+- README: a short pitch at the top (what you can do, what you need, how it renders) and a fresh start-page screenshot.
 - Editor: after a compile, the first error (or warning) line is scrolled into view, with a little room around it, without moving the cursor. Warnings from glslang are listed after the errors, with a yellow (`color3`) 2 px bar, gutter and faint tint; a line with both keeps the red error mark. Long lines can be scrolled sideways; the gutter and the bars stay put.
 
 ## 0.3.0

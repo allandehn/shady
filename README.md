@@ -99,6 +99,8 @@ To also remove the Shady package source, delete the `[shady]` section from `/etc
 
 MIT. See [LICENSE](LICENSE). The example shaders are MIT too. The GLSL Studies pack keeps its own [LICENSE](examples/glsl-studies/LICENSE) and [third-party notices](examples/glsl-studies/THIRD_PARTY_NOTICES.md).
 
+Shady is an independent project. It isn't affiliated with or endorsed by Omarchy or Shadertoy.
+
 ## Credits
 
 - The optional CRT finish (Settings → CRT finish, a 0–100% slider; or `crt = 50` in the config, `SHADY_CRT=0–100` for one run) is inspired by Timothy Lottes's public-domain CRT scan-line shader ("Please take and use, change, or whatever."). Shady's `shaders/crt.frag` is a small rewrite of its ideas, credited in the file.
