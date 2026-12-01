@@ -33,8 +33,21 @@
 #include <cstdio>
 #include <functional>
 #include <memory>
+#include <QStringList>
 
 static int g_fails = 0;
+static int g_grabEngineWarnings = 0;
+static QtMessageHandler g_prevHandler = nullptr;
+static void grabMsgHandler(QtMsgType type, const QMessageLogContext &ctx, const QString &msg)
+{
+    if (msg.contains(QLatin1String("grabToImage: item has no QML engine")))
+        ++g_grabEngineWarnings;
+    if (g_prevHandler)
+        g_prevHandler(type, ctx, msg);
+    else
+        std::fprintf(stderr, "%s\n", qPrintable(qFormatLogMessage(type, ctx, msg)));
+}
+
 static void check(bool ok, const QString &what)
 {
     std::printf("%s %s\n", ok ? "PASS" : "FAIL", qPrintable(what));
@@ -767,6 +780,9 @@ static bool saveVaried(const QImage &img, const QString &path)
 
 void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
 {
+    g_grabEngineWarnings = 0;
+    if (!g_prevHandler)
+        g_prevHandler = qInstallMessageHandler(grabMsgHandler);
     auto *list = win->findChild<QQuickItem *>("list");
     auto *viewer = win->findChild<QQuickItem *>("viewer");
     check(list && viewer, "list and viewer exist");
@@ -1093,6 +1109,53 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
                 check(t.toDouble() > 2.0, QString("leave also keeps the resume time (%1)").arg(t.toDouble(), 0, 'f', 2));
                 saveVaried(win->grabWindow(), shotDir + "/leave-still-after.png");
             }
+            check(g_grabEngineWarnings == 0,
+                  QString("hover-leave freeze does not call grabToImage without a QML engine (%1)").arg(g_grabEngineWarnings));
+
+            // Teardown race: a leave-grab is queued (or already in flight) and the
+            // cards go away before it finishes (tab switch, GridView recycle, close).
+            auto viewsOn = [&] {
+                QList<QQuickItem *> o;
+                for (QQuickItem *c : allItems(win->contentItem()))
+                    if (c->metaObject()->indexOfMethod("beginLeaveGrab()") >= 0 && c->width() >= 1)
+                        o << c;
+                return o;
+            };
+            auto startGrabs = [&] {
+                const auto views = viewsOn();
+                int n = 0;
+                for (QQuickItem *v : views)
+                    if (QMetaObject::invokeMethod(v, "beginLeaveGrab")) ++n;
+                return n;
+            };
+            auto flushDeadThenSpin = [&](int ms) {
+                // Destroy delegates first (model reset uses deleteLater), then let
+                // the already-queued Qt.callLater run on the now-dead items.
+                QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+                waitFor([] { return false; }, ms);
+            };
+
+            // Pending callLater: start grabs, change tab, flush deletions, then spin.
+            const int nPending = startGrabs();
+            lib->setFilter(Library::Starred);
+            flushDeadThenSpin(400);
+            check(nPending >= 8 && g_grabEngineWarnings == 0,
+                  QString("switching tabs with a pending leave-grab does not warn (%1 warnings, %2 views)").arg(g_grabEngineWarnings).arg(nPending));
+            lib->setFilter(Library::All);
+            waitFor([] { return false; }, 200);
+
+            // In-flight: let the grabs start, then destroy the delegates.
+            const int nFlight = startGrabs();
+            waitFor([] { return false; }, 50);
+            const int beforeFlight = g_grabEngineWarnings;
+            lib->setFilter(Library::Starred);
+            flushDeadThenSpin(400);
+            check(nFlight >= 8 && g_grabEngineWarnings == beforeFlight,
+                  QString("switching tabs with an in-flight leave-grab does not warn (%1 new warnings, %2 views)")
+                      .arg(g_grabEngineWarnings - beforeFlight).arg(nFlight));
+            lib->setFilter(Library::All);
+            waitFor([] { return false; }, 200);
+
             if (th) th->setSoftware(software0);
             lib->setSlowMachine(slow0);
             QCoreApplication::processEvents();
@@ -2346,6 +2409,8 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
     QMetaObject::invokeMethod(list, "focusRow", Q_ARG(QVariant, 0));
     shotAs("final");
 
+    check(g_grabEngineWarnings == 0,
+          QString("no grabToImage without a QML engine during the whole UI test (%1)").arg(g_grabEngineWarnings));
     std::printf(g_fails ? "UI TEST FAILED (%d)\n" : "ALL PASS\n", g_fails);
     QCoreApplication::exit(g_fails ? 1 : 0);
 }
