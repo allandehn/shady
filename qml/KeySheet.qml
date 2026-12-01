@@ -46,7 +46,7 @@ FocusScope {
         { id: "browse", title: qsTr("Browse"), keys: [
             ["←→↑↓", qsTr("navigate")], ["enter", qsTr("run")], ["ctrl+↵", qsTr("edit")], ["tab", qsTr("next view")], ["esc", qsTr("close")], ["?", qsTr("this page")]] },
         { id: "viewer", title: qsTr("Viewer"), keys: [
-            ["↑↓", qsTr("quality")], ["←→", qsTr("fps")], ["a", qsTr("auto-adapt")], ["f", qsTr("fullscreen")], ["esc", qsTr("close")]] },
+            ["↑↓", qsTr("quality")], ["←→", qsTr("fps")], ["pgup/pgdn", qsTr("crt finish")], ["a", qsTr("auto-adapt")], ["f", qsTr("fullscreen")], ["esc", qsTr("close")]] },
         { id: "editor", title: qsTr("Editor"), keys: [
             ["ctrl+↵", qsTr("compile")], ["ctrl+s", qsTr("save")], ["ctrl+h", qsTr("burn-in heatmap")], ["tab", qsTr("next field")], ["esc", qsTr("cancel")]] },
         { id: "mouse", title: qsTr("Mouse"), keys: [
@@ -74,7 +74,7 @@ FocusScope {
             general(trashFull ? [["tab", qsTr("go to Empty Trash")], ["shift+tab", qsTr("switch tabs")], ["esc", qsTr("close")]]
                               : [["tab", qsTr("switch tabs")], ["esc", qsTr("close")]])]] }
         if (from === "viewer") return { title: qsTr("Viewer keys"), columns: [[
-            { id: "viewer", title: qsTr("Viewer"), keys: [["↑↓", qsTr("quality")], ["←→", qsTr("fps")], ["a", qsTr("auto-adapt")], ["f", qsTr("fullscreen")]] },
+            { id: "viewer", title: qsTr("Viewer"), keys: [["↑↓", qsTr("quality")], ["←→", qsTr("fps")], ["pgup/pgdn", qsTr("crt finish")], ["a", qsTr("auto-adapt")], ["f", qsTr("fullscreen")]] },
             general([["esc", qsTr("close")]])]] }
         if (from === "editor") return { title: qsTr("Editor keys"), columns: [[
             { id: "editor", title: qsTr("Editor"), keys: [["ctrl+↵", qsTr("compile")], ["ctrl+s", qsTr("save")], ["ctrl+h", qsTr("burn-in heatmap")]] },

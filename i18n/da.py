@@ -194,4 +194,9 @@ DA = {
 'measuring…': 'måler…',
 'Burn-in protection': 'Beskyttelse mod indbrænding',
 'Slow drift and dimming when fullscreen': 'Langsom forskydning og dæmpning i fuld skærm',
+# CRT per shader, approved by Allan (Nov 30):
+'crt': 'crt',
+'crt finish': 'crt-finish',
+'CRT finish': 'CRT-finish',
+'Off': 'Fra',
 }

@@ -57,9 +57,10 @@ gui() {
 P_NAMES=(); P_CMDS=()
 phase() { P_NAMES+=("$1"); P_CMDS+=("$2"); }
 phase "self-test" 'iso QT_QPA_PLATFORM=offscreen timeout 120 dbus-run-session -- "$BIN" --self-test'
-# Also fails on QML properties that shadow a base type's (Qt warns "overrides a member").
+# Also fails on QML properties that shadow a base type's (Qt warns "overrides a member"
+# or "Final member ... is overridden").
 phase "UI test" 'r=0; gui 120 "${UI[@]}" 2>&1 | tee "$T/ui.out" || r=${PIPESTATUS[0]}
-  ! grep -E "overrides a member of the base object" "$T/ui.out" || { echo "FAIL a QML property overrides a base member"; exit 1; }
+  ! grep -E "overrides a member of the base object|Final member .* is overridden" "$T/ui.out" || { echo "FAIL a QML property overrides a base member"; exit 1; }
   exit $r'
 # Potato: the benchmark, iChannels on screen, auto-adapt and the too-heavy pause.
 # SHADY_SOFTWARE=0 so a software rasterizer is treated as a (very slow) GPU.

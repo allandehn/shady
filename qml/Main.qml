@@ -103,12 +103,13 @@ Window {
         else if (win.mode === "editor") editor.cancel()
         else list.back()
     }
-    MouseArea {
+    // A TapHandler, not a MouseArea: a window-wide MouseArea on top hides every
+    // pointer shape below it (I-beam, pointing hand), even without a cursorShape.
+    Item {
         objectName: "backButton"
         anchors.fill: parent
         z: 1000
-        acceptedButtons: Qt.BackButton
-        onClicked: win.back()
+        TapHandler { acceptedButtons: Qt.BackButton; onTapped: win.back() }
     }
 
     Component.onCompleted: list.forceActiveFocus()

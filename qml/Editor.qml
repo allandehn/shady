@@ -59,6 +59,10 @@ FocusScope {
     readonly property string focusedError: errList.activeFocus && errors[errList.currentIndex] ? errors[errList.currentIndex].text : ""
     readonly property var errorLines: errorItems.map(x => x.line)
     readonly property var warningLines: warningItems.map(x => x.line)
+    // Current-line band: while the code has focus and nothing is selected.
+    readonly property bool cursorLineShown: code.activeFocus && code.selectionStart === code.selectionEnd
+    readonly property int cursorLine: code.lineH > 0 ? Math.round(code.cursorRectangle.y / code.lineH) : 0 // 0-based
+    readonly property color currentLineColor: Qt.rgba(ui.fg.r, ui.fg.g, ui.fg.b, 0.05)
     // No line from the compiler (bake errors): the lines Compiler::locateUnknown guessed.
     readonly property var likelyLines: errorItems.reduce((a, x) => x.line > 0 || !x.likely ? a : a.concat(x.likely), [])
     // Show the list for errors and for warnings (warnings still compile successfully).
@@ -79,6 +83,10 @@ FocusScope {
     // empty or still equals what the header last said; once you type your own
     // value it stays yours. Editing a field never rewrites the source.
     property var parsedHeader: ({})
+    // Field -> source: typing in a field rewrites that header line's value, but
+    // only when the line is already there (never inserts one). textEdited fires
+    // for your typing only, so the header -> field direction can't loop back.
+    function syncTag(key, value) { library.setHeaderValue(code.textDocument, key, value) }
     property bool loading: false
     function applyHeader() {
         if (loading) return
@@ -187,12 +195,15 @@ FocusScope {
         Row {
             width: parent.width; spacing: 10
             readonly property real w: (width - 20) / 3
-            Field { id: name; objectName: "nameField"; width: parent.w; label: qsTr("Name"); KeyNavigation.tab: author }
-            Field { id: author; objectName: "authorField"; width: parent.w; label: qsTr("Author"); KeyNavigation.tab: license; KeyNavigation.backtab: name }
+            Field { id: name; objectName: "nameField"; width: parent.w; label: qsTr("Name"); KeyNavigation.tab: author
+                    input.onTextEdited: ed.syncTag("name", text) }
+            Field { id: author; objectName: "authorField"; width: parent.w; label: qsTr("Author"); KeyNavigation.tab: license; KeyNavigation.backtab: name
+                    input.onTextEdited: ed.syncTag("author", text) }
             Field { id: license; objectName: "licenseField"; width: parent.w; label: qsTr("License (optional)"); KeyNavigation.tab: description; KeyNavigation.backtab: author
-                    input.onTextEdited: ed.licenseTouched = true }
+                    input.onTextEdited: { ed.licenseTouched = true; ed.syncTag("license", text) } }
         }
-        Field { id: description; objectName: "descriptionField"; width: parent.width; label: qsTr("Description"); KeyNavigation.tab: code; KeyNavigation.backtab: license }
+        Field { id: description; objectName: "descriptionField"; width: parent.width; label: qsTr("Description"); KeyNavigation.tab: code; KeyNavigation.backtab: license
+                input.onTextEdited: ed.syncTag("description", text) }
     }
 
     Item {
@@ -206,7 +217,10 @@ FocusScope {
             anchors { left: parent.left; top: codeLabel.bottom; topMargin: 6; bottom: results.top; bottomMargin: 10 }
             width: parent.width - body.previewW - 14
             color: ui.bg2; radius: theme.rounding; clip: true
-            border.width: 1; border.color: code.activeFocus ? ui.accent : "transparent"
+            // The outline is drawn on top (codeOutline below): children paint over a
+            // Rectangle's own border, and the square gutter covered its rounded corners.
+            // Pointer over the pane: show the scroll bars for a moment.
+            HoverHandler { id: paneHover; onHoveredChanged: if (hovered) { vbar.wake(); hbar.wake() } }
             Flickable {
                 id: flick
                 objectName: "codeFlick"
@@ -217,6 +231,10 @@ FocusScope {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 flickableDirection: Flickable.HorizontalAndVerticalFlick
+                QQC.ScrollBar.vertical: vbar
+                QQC.ScrollBar.horizontal: hbar
+                onContentYChanged: vbar.wake()
+                onContentXChanged: hbar.wake()
                 function ensureVisible(r) {
                     const pad = 8
                     const y = r.y, h = r.height
@@ -248,6 +266,16 @@ FocusScope {
                         flick.contentX = Math.max(0, Math.min(maxX, flick.contentX - ev.angleDelta.y / 8))
                         ev.accepted = true
                     }
+                }
+                // Current line: a faint full-width band behind the cursor's line (also under
+                // the gutter, see gutterLayer). Hidden while text is selected: the selection
+                // already marks where you are.
+                Rectangle {
+                    objectName: "currentLineBand"
+                    visible: ed.cursorLineShown
+                    y: code.y + code.cursorRectangle.y
+                    width: flick.contentWidth; height: code.lineH
+                    color: ed.currentLineColor
                 }
                 // The focused item's line (errors list has focus): faint accent tint, behind the text.
                 Rectangle {
@@ -319,6 +347,13 @@ FocusScope {
                 clip: true
                 HoverHandler { objectName: "gutterArrow"; cursorShape: Qt.ArrowCursor } // on top of the code's I-beam
                 Rectangle { anchors.fill: parent; color: ui.bg2 }
+                Rectangle {
+                    objectName: "currentLineGutter"
+                    visible: ed.cursorLineShown
+                    y: code.y + code.cursorRectangle.y - flick.contentY
+                    width: parent.width; height: code.lineH
+                    color: ed.currentLineColor
+                }
                 Column {
                     id: gutter
                     x: 0; y: code.y - flick.contentY; width: 34
@@ -326,7 +361,8 @@ FocusScope {
                         model: code.lineCount
                         Label { required property int index; width: gutter.width - 8; height: code.lineH
                                 horizontalAlignment: Text.AlignRight; text: index + 1; font.pixelSize: 11
-                                color: !ed.upToDate ? ui.muted
+                                color: ed.cursorLineShown && index === ed.cursorLine && !(ed.upToDate && (ed.errorLines.indexOf(index + 1) >= 0 || ed.warningLines.indexOf(index + 1) >= 0)) ? ui.fg
+                                     : !ed.upToDate ? ui.muted
                                      : (ed.errorLines.indexOf(index + 1) >= 0 || ed.likelyLines.indexOf(index + 1) >= 0) ? theme.error
                                      : ed.warningLines.indexOf(index + 1) >= 0 ? theme.warning
                                      : ui.muted }
@@ -373,6 +409,30 @@ FocusScope {
                     y: 1 + code.y + ed.lineY(modelData) - flick.contentY
                     text: qsTr("likely here"); color: theme.error; opacity: 0.8; font.pixelSize: 10
                 }
+            }
+            // Thin fading scroll bars: right edge, and bottom edge right of the gutter.
+            CodeScrollBar {
+                id: vbar
+                objectName: "codeVBar"
+                parent: codeBox
+                z: 3
+                anchors { right: parent.right; top: parent.top; bottom: parent.bottom; margins: 1 }
+                anchors.topMargin: Math.max(1, theme.rounding - 2); anchors.bottomMargin: Math.max(1, theme.rounding - 2) // clear of the corners
+            }
+            CodeScrollBar {
+                id: hbar
+                objectName: "codeHBar"
+                parent: codeBox
+                z: 3
+                anchors { left: gutterLayer.right; right: parent.right; bottom: parent.bottom; margins: 1; rightMargin: vbar.visible ? vbar.width + 1 : 1 }
+            }
+            // Clean rounded corners: mask whatever square content reaches them, then the outline.
+            CornerMask { objectName: "codeCorners"; anchors.fill: parent; z: 4; radius: theme.rounding; fill: ui.bg }
+            Rectangle {
+                objectName: "codeOutline"
+                anchors.fill: parent; z: 4
+                color: "transparent"; radius: theme.rounding
+                border.width: 1; border.color: code.activeFocus ? ui.accent : "transparent"
             }
                 // Floats over the code, bottom-right. Secondary (Save is the only accent
         // button). Sized to its content; right-anchored and floating, so the longer
@@ -678,7 +738,7 @@ FocusScope {
             anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
             spacing: 16
             Label { visible: ed.broken && ed.width >= 560; text: qsTr("Saves as draft"); dim: true; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
-            Button { id: saveBtn; primary: true; text: qsTr("Save"); onClicked: ed.save()
+            Button { id: saveBtn; objectName: "saveButton"; primary: true; text: qsTr("Save"); onClicked: ed.save()
                      KeyNavigation.tab: name; KeyNavigation.backtab: slots.itemAt(3) }
         }
     }

@@ -5,6 +5,8 @@
 // Exposed to QML as a filtered, sorted list model; in the All view the last
 // row is the "+ New shader" card.
 #include <QAbstractListModel>
+#include <QPointer>
+#include <QQuickTextDocument>
 #include <QDateTime>
 #include <QDir>
 #include <QHash>
@@ -61,7 +63,7 @@ public:
     Q_ENUM(Filter)
     enum Role { SlugRole = Qt::UserRole + 1, NameRole, AuthorRole, LicenseRole, DescriptionRole,
                 QualityRole, FpsRole, StarredRole, HiddenRole, StateRole, ErrorLineRole,
-                ErrorTextRole, ShaderUrlRole, StillUrlRole, IsNewRole, TrashedRole, RemovedRole, ChannelsRole, LivelyRole };
+                ErrorTextRole, ShaderUrlRole, StillUrlRole, IsNewRole, TrashedRole, RemovedRole, ChannelsRole, LivelyRole, CrtRole };
 
     Library(const QString &dataDir, const QString &cacheDir, int maxFps, QObject *parent = nullptr,
             const QString &configDir = {});
@@ -72,6 +74,11 @@ public:
     // Metadata from the source's leading comment: "// @name X", "// Author: Y", ...
     // Returns only the keys found (name, author, description, license).
     Q_INVOKABLE static QVariantMap parseHeader(const QString &code);
+    // Field -> source: rewrites the value of the header line for `key` (name, author,
+    // description, license, or an alias parseHeader knows) in place, as one undo step
+    // (joined with the previous one while you keep typing in the same field). Only an
+    // existing line is changed; nothing is ever inserted. False when there is none.
+    Q_INVOKABLE bool setHeaderValue(QQuickTextDocument *doc, const QString &key, const QString &value);
 
     void load();
     void seedIfEmpty();
@@ -100,6 +107,9 @@ public:
     Q_INVOKABLE QString undo();            // returns the slug to focus, empty if nothing
     Q_INVOKABLE void setQuality(int row, int pct);
     Q_INVOKABLE void setFps(int row, int fps);
+    // Per-shader CRT strength 0..100 (PgUp/PgDn in the viewer); -1 = follow the global
+    // crtAmount (Settings), which is also what the model's "crt" role reports then.
+    Q_INVOKABLE void setShaderCrt(int row, int amount);
     Q_INVOKABLE int stepFps(int fps, int dir) const;
     Q_INVOKABLE QString stillTarget(int row) const;
     Q_INVOKABLE void stillSaved(int row);
@@ -217,6 +227,7 @@ private:
     QDateTime m_lastTrashed;
     bool m_gridMotion = true, m_gridLift = true;
     int m_crtAmount = 0;
+    struct { QPointer<QTextDocument> doc; QString key; int revision = -1; } m_lastHeaderEdit;
     bool m_autoAdapt = true, m_slow = false, m_learned = false;
     double m_benchMs = 0;
     int m_defQuality = 50, m_defFps = 30;

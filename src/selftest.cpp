@@ -808,6 +808,35 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
     }
     for (int i = 0; i < 12; ++i) key(win, Qt::Key_Down);
     check(viewer->property("quality").toInt() == 10, "quality stops at 10%");
+    {   // CRT per shader: PgUp/PgDn in 10% steps with the centred badge, saved with this shader only.
+        const int row = viewer->property("row").toInt();
+        const int c0 = viewer->property("crtAmount").toInt();
+        check(lib->get(row).value("crt").toInt() == -1 && c0 == lib->crtAmount(), QString("CRT follows the Settings default until set (%1)").arg(c0));
+        key(win, Qt::Key_PageUp);
+        auto *bl = viewer->findChild<QQuickItem *>("badgeLabel");
+        auto *bv = viewer->findChild<QQuickItem *>("badgeValue");
+        const int c1 = viewer->property("crtAmount").toInt();
+        check(c1 == std::min(100, c0 + 10) && lib->get(row).value("crt").toInt() == c1
+              && bl && bl->property("text").toString() == "CRT FINISH" && bv && bv->property("text").toString() == QString("%1%").arg(c1),
+              QString("PgUp raises this shader's CRT with a badge (%1 -> %2, %3 %4)").arg(c0).arg(c1)
+                  .arg(bl ? bl->property("text").toString() : "?", bv ? bv->property("text").toString() : "?"));
+        auto *vv = viewer->findChild<QQuickItem *>("viewerView");
+        check(vv && vv->property("crt").toBool() && vv->property("crtAmount").toInt() == c1, "the CRT pass runs at the shader's strength");
+        if (const QString sd = qEnvironmentVariable("SHADY_SHOTS"); !sd.isEmpty()) {
+            for (int i = 0; i < 4; ++i) key(win, Qt::Key_PageUp); // 50%, so the scanlines show in the shot
+            waitFor([] { return false; }, 250);
+            win->grabWindow().save(sd + "/ui-crt-badge.png");
+        }
+        for (int i = 0; i < 12; ++i) key(win, Qt::Key_PageDown);
+        check(viewer->property("crtAmount").toInt() == 0 && bv && bv->property("text").toString() == "Off" && vv && !vv->property("crt").toBool(),
+              "PgDn stops at Off, and Off means no CRT pass");
+        const int other = row == 0 ? 2 : 0;
+        check(lib->get(other).value("crt").toInt() == -1, "other shaders keep the default CRT");
+        lib->flush();
+        check(readToml(toml).value("crt").toInt() == 0 && readToml(toml).contains("crt"), "the shader's CRT is saved in its shader.toml");
+        lib->setShaderCrt(row, -1);
+        check(lib->get(row).value("crt").toInt() == -1, "-1 puts it back on the Settings default");
+    }
     key(win, Qt::Key_Escape);
     check(list->isVisible() && !viewer->isVisible(), "Esc returns to the list");
 
@@ -874,6 +903,80 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
                 click(win, pc + QPointF(1, 0));
                 waitFor([&] { return editor->isVisible(); }, 3000);
                 check(editor->isVisible(), "clicking the pencil opens the editor");
+                {   // First editor open of the session, a long shader (> 10000 chars), scrolled:
+                    // every line that scrolls into view must be painted (Allan's PR #12 report:
+                    // lines 63-88 of Beetle Wing Cases blank until selected).
+                    auto *code = editor->findChild<QQuickItem *>("code");
+                    auto *flick = editor->findChild<QQuickItem *>("codeFlick");
+                    const QString slug = editor->property("slug").toString();
+                    const QStringList src = lib->codeOf(slug).split('\n');
+                    check(lib->get(lib->rowOf(slug)).value("name") == "Beetle Wing Cases" && lib->codeOf(slug).size() > 10000,
+                          QString("the first card is the long Beetle Wing Cases (%1, %2 chars)").arg(slug).arg(lib->codeOf(slug).size()));
+                    waitFor([] { return false; }, 300);
+                    // Painted lines among the non-empty source lines fully inside the code view.
+                    auto paintedInView = [&](const QString &tag, int &firstLine, int &lastLine) {
+                        const QImage img = win->grabWindow();
+                        const qreal k = img.width() / qreal(win->width());
+                        const QRectF view = flick->mapRectToScene(QRectF(0, 0, flick->width(), flick->height()));
+                        const QPointF o = code->mapToScene(QPointF(0, 0));
+                        const qreal lh = code->property("lineH").toReal();
+                        const qreal top = code->property("topPadding").toReal();
+                        const QColor bg = img.pixelColor(int((view.right() - 30) * k), int((view.bottom() - 4) * k));
+                        int painted = 0, withText = 0; firstLine = -1; lastLine = -1;
+                        QStringList blank;
+                        for (int l = 0; l < src.size(); ++l) {
+                            const qreal y0 = o.y() + top + l * lh, y1 = y0 + lh;
+                            if (y0 < view.top() || y1 > view.bottom() - 12) continue; // whole line in view, above the sideways bar
+                            if (firstLine < 0) firstLine = l + 1;
+                            lastLine = l + 1;
+                            if (src[l].trimmed().isEmpty()) continue;
+                            ++withText;
+                            int lit = 0;
+                            for (int y = int((y0 + 2) * k); y < int((y1 - 2) * k); ++y)
+                                for (int x = int((view.left() + 40) * k); x < int((view.right() - 14) * k); ++x) {
+                                    const QColor c = img.pixelColor(x, y);
+                                    if (qAbs(c.red() - bg.red()) + qAbs(c.green() - bg.green()) + qAbs(c.blue() - bg.blue()) > 90) ++lit;
+                                }
+                            if (lit > 3) ++painted; else blank << QString::number(l + 1);
+                        }
+                        if (const QString sd = qEnvironmentVariable("SHADY_SHOTS"); !sd.isEmpty()) img.save(sd + "/editor-first-open-" + tag + ".png");
+                        return std::make_tuple(painted, withText, blank.join(","));
+                    };
+                    const qreal lh = code->property("lineH").toReal();
+                    int f = 0, l = 0;
+                    for (const auto &[tag, cy] : QList<std::pair<QString, qreal>>{{"top", 0}, {"line27", 26 * lh}, {"line63", 62 * lh}, {"bottom", 1e9}}) {
+                        const qreal maxY = qMax<qreal>(0, flick->property("contentHeight").toReal() - flick->height());
+                        flick->setProperty("contentY", qMin(cy, maxY));
+                        waitFor([] { return false; }, 200);
+                        const auto [painted, withText, blank] = paintedInView(tag, f, l);
+                        check(withText > 5 && painted == withText,
+                              QString("first open, scrolled to %1: every line in view is painted (%2/%3, lines %4-%5%6)")
+                                  .arg(tag).arg(painted).arg(withText).arg(f).arg(l).arg(blank.isEmpty() ? QString() : ", blank: " + blank));
+                    }
+                    flick->setProperty("contentY", 0);
+                    // The order Allan's desktop hit: a frame is drawn while Qt still renders only
+                    // the visible blocks (> 10000 chars), and only then is that mode dropped. The
+                    // blocks that were never drawn must still show up when scrolled to.
+                    auto *hl = code->findChild<QObject *>("highlighter");
+                    QMetaObject::invokeMethod(editor, "openShader", Q_ARG(QVariant, QString()));
+                    waitFor([] { return false; }, 150);
+                    QMetaObject::invokeMethod(editor, "openShader", Q_ARG(QVariant, slug));
+                    code->setFlag(QQuickItem::ItemObservesViewport, true);
+                    code->update();
+                    win->grabWindow(); // a frame drawn in visible-blocks-only mode
+                    check(hl && QMetaObject::invokeMethod(hl, "renderWhole"), "the highlighter's renderWhole can be called");
+                    waitFor([] { return false; }, 200);
+                    for (const auto &[tag, cy] : QList<std::pair<QString, qreal>>{{"late-line63", 62 * lh}, {"late-bottom", 1e9}}) {
+                        const qreal maxY = qMax<qreal>(0, flick->property("contentHeight").toReal() - flick->height());
+                        flick->setProperty("contentY", qMin(cy, maxY));
+                        waitFor([] { return false; }, 200);
+                        const auto [painted, withText, blank] = paintedInView(tag, f, l);
+                        check(withText > 5 && painted == withText,
+                              QString("drawn once in visible-only mode, then scrolled to %1: every line is painted (%2/%3, lines %4-%5%6)")
+                                  .arg(tag).arg(painted).arg(withText).arg(f).arg(l).arg(blank.isEmpty() ? QString() : ", blank: " + blank));
+                    }
+                    flick->setProperty("contentY", 0);
+                }
                 key(win, Qt::Key_Escape);
                 waitFor([&] { return !editor->isVisible(); }, 3000);
                 const int r0 = list->property("currentRow").toInt();
@@ -1145,7 +1248,7 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
             check(!lib->learnedViewerKeys(), "fresh user hasn't learned the viewer keys");
             waitFor([&] { return caption->opacity() >= 0.999; }, 2000); // fade-in done
             check(vis("captionName") == 1 && vis("captionMeta") == 1 && !badgeItem->isVisible(), "start: caption with name and meta, no badge");
-            check(vis("captionHint") == 4, QString("fresh user: four hints (%1)").arg(vis("captionHint")));
+            check(vis("captionHint") == 4, QString("fresh user, 620 px: four hints, PgUp/PgDn left out as it doesn't fit (%1)").arg(vis("captionHint")));
             if (auto *m = viewer->findChild<QQuickItem *>("captionMeta")) {
                 const QString t = m->property("text").toString();
                 check(t == t.toLower() && t.contains("quality:") && t.contains("fps"), "meta line is lower case with quality and fps: " + t);
@@ -1176,10 +1279,17 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
             win->resize(1280, 720);
             mouse(win, QPointF(200, 200), QEvent::MouseMove);
             layout("wide window", false);
+            {
+                bool crtShown = false;
+                for (QQuickItem *i : allItems(viewer))
+                    if (i->objectName() == QLatin1String("captionHint") && i->isVisible() && i->property("modelData").toList().value(0) == "pg↑↓") crtShown = true;
+                check(vis("captionHint") == 5 && crtShown, QString("wide window: the PgUp/PgDn hint shows too (%1 hints)").arg(vis("captionHint")));
+            }
             shotAs("live-fresh-wide");
             win->resize(400, 700);
             mouse(win, QPointF(200, 200), QEvent::MouseMove);
             layout("narrow window", true);
+            check(vis("captionHint") == 4, QString("narrow window: the PgUp/PgDn hint is left out (%1 hints)").arg(vis("captionHint")));
             shotAs("live-fresh");
             win->resize(orig);
             mouse(win, QPointF(200, 210), QEvent::MouseMove);
@@ -1566,6 +1676,62 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
                 check(cy == 0 && withText > 5 && painted == withText,
                       QString("a short shader opened after a scrolled long one paints its top lines (%1/%2, contentY %3)")
                           .arg(painted).arg(withText).arg(cy));
+                // Round 2: rounded corners stay clean with content under them, the current-line
+                // band, and the fading scroll bars. A long shader, scrolled, cursor mid-file.
+                QMetaObject::invokeMethod(editor, "openShader", Q_ARG(QVariant, big));
+                waitFor([] { return false; }, 150);
+                QMetaObject::invokeMethod(code, "forceActiveFocus");
+                const QString bt = lib->codeOf(big);
+                int p40 = 0; for (int i = 0; i < 39; ++i) p40 = bt.indexOf('\n', p40) + 1;
+                code->setProperty("cursorPosition", p40 + 4);
+                waitFor([] { return false; }, 100);
+                auto *vbar = editor->findChild<QQuickItem *>("codeVBar");
+                auto *thumb = vbar ? vbar->property("contentItem").value<QQuickItem *>() : nullptr;
+                // Let the bar fall asleep first (the cursor move above may have scrolled
+                // and woken it), so the timing below starts from this one scroll.
+                waitFor([&] { return thumb && thumb->opacity() == 0; }, 4000);
+                QElapsedTimer fade; // from the scroll, so a slow grab below can't eat the idle second
+                flick->setProperty("contentY", qMax<qreal>(0, code->property("cursorRectangle").toRectF().y() - 60));
+                fade.start();
+                waitFor([] { return false; }, 250);
+                const qreal shownOpacity = thumb ? thumb->opacity() : -1;
+                auto *band = editor->findChild<QQuickItem *>("currentLineBand");
+                auto *gband = editor->findChild<QQuickItem *>("currentLineGutter");
+                const QRectF cr = code->property("cursorRectangle").toRectF();
+                check(band && band->isVisible() && gband && gband->isVisible() && qAbs(band->y() - (code->y() + cr.y())) < 0.5
+                      && band->width() == flick->property("contentWidth").toReal() && qAbs(band->height() - lh) < 0.5,
+                      QString("current line: a full-width band behind the cursor's line, gutter too (y %1 vs %2)")
+                          .arg(band ? band->y() : -1).arg(code->y() + cr.y()));
+                {
+                    QObject *uiObj = win->findChild<QObject *>("ui");
+                    const QColor pageBg = uiObj ? uiObj->property("bg").value<QColor>() : QColor();
+                    auto *box = flick->parentItem();
+                    const QImage im = win->grabWindow();
+                    const qreal kk = im.width() / qreal(win->width());
+                    const QPointF tl = box->mapToScene(QPointF(0, 0));
+                    auto near = [&](const QColor &a, const QColor &b) {
+                        return qAbs(a.red() - b.red()) + qAbs(a.green() - b.green()) + qAbs(a.blue() - b.blue()) < 24; };
+                    const QColor ctl = im.pixelColor(int(tl.x() * kk) + 1, int(tl.y() * kk) + 1);
+                    const QColor cbl = im.pixelColor(int(tl.x() * kk) + 1, int((tl.y() + box->height()) * kk) - 2);
+                    const QColor ctr = im.pixelColor(int((tl.x() + box->width()) * kk) - 2, int(tl.y() * kk) + 1);
+                    check(near(ctl, pageBg) && near(cbl, pageBg) && near(ctr, pageBg),
+                          QString("code pane corners show the page outside the curve (tl %1, bl %2, tr %3, page %4, R %5, scale %6)")
+                              .arg(ctl.name(), cbl.name(), ctr.name(), pageBg.name()).arg(th->property("rounding").toInt()).arg(kk));
+                    if (const QString sd = qEnvironmentVariable("SHADY_SHOTS"); !sd.isEmpty()) im.save(sd + "/editor-corners-scrolled.png");
+                }
+                waitFor([&] { return thumb && thumb->opacity() == 0; }, 4000);
+                const qint64 gone = fade.elapsed();
+                check(vbar && vbar->isVisible() && shownOpacity > 0.3 && thumb->opacity() == 0 && gone >= 900,
+                      QString("scroll bar shows on scroll (opacity %1) and fades after ~1 s idle (gone %2 ms after the scroll)").arg(shownOpacity).arg(gone));
+                if (auto *hbar = editor->findChild<QQuickItem *>("codeHBar"); hbar)
+                    if (auto *gl = editor->findChild<QQuickItem *>("gutter"))
+                        check(hbar->mapToScene(QPointF(0, 0)).x() >= gl->mapToScene(QPointF(gl->width(), 0)).x(),
+                              "the sideways scroll bar starts right of the line numbers");
+                code->setProperty("cursorPosition", p40);
+                QMetaObject::invokeMethod(code, "select", Q_ARG(int, p40), Q_ARG(int, p40 + 8));
+                waitFor([] { return false; }, 50);
+                check(band && !band->isVisible(), "the current-line band hides while text is selected");
+                QMetaObject::invokeMethod(code, "deselect");
                 QMetaObject::invokeMethod(editor, "openShader", Q_ARG(QVariant, was));
             }
         }
@@ -1658,6 +1824,32 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
         code->setProperty("text", "// @name Changed\n// @author Bo\nvoid mainImage(out vec4 o, in vec2 p) { o = vec4(1.0); }\n");
         check(nameF->property("text") == "Mine", "a field you edited isn't overwritten by the header");
         check(authF->property("text") == "Bo", "an untouched field follows header edits");
+        {   // Field -> source: typing in a field rewrites an existing tag line, in place.
+            auto *authIn = authF->property("input").value<QQuickItem *>();
+            auto *descIn = descF->property("input").value<QQuickItem *>();
+            const QString c0 = code->property("text").toString();
+            const int at = c0.indexOf("void");
+            code->setProperty("cursorPosition", at);
+            QMetaObject::invokeMethod(authIn, "forceActiveFocus");
+            authIn->setProperty("cursorPosition", authIn->property("text").toString().size());
+            key(win, Qt::Key_X, "x");
+            key(win, Qt::Key_Y, "y");
+            const QString c1 = code->property("text").toString();
+            const int pos1 = code->property("cursorPosition").toInt();
+            check(c1.contains("// @author Boxy\n") && c1.indexOf("void") == at + 2 && pos1 == at + 2
+                  && authF->property("text") == "Boxy" && nameF->property("text") == "Mine",
+                  QString("typing in Author rewrites its @author line; the code cursor stays on its spot (%1 -> %2)").arg(at).arg(pos1));
+            QMetaObject::invokeMethod(descIn, "forceActiveFocus");
+            const QString d0 = descF->property("text").toString();
+            key(win, Qt::Key_Z, "z");
+            check(code->property("text").toString() == c1 && descF->property("text").toString().size() == d0.size() + 1,
+                  "no @description line: the field changes, the source doesn't (nothing is inserted)");
+            descF->setProperty("text", "");
+            QMetaObject::invokeMethod(code, "forceActiveFocus");
+            key(win, Qt::Key_Z, "", Qt::ControlModifier);
+            check(code->property("text").toString() == c0 && authF->property("text") == "Bo",
+                  QString("one Ctrl+Z in the code undoes the field's typing, and the field follows (%1)").arg(authF->property("text").toString()));
+        }
         for (QObject *f : {authF, descF, licF}) f->setProperty("text", "");
     }
     nameF->setProperty("text", "Glass Rain");
@@ -1956,25 +2148,27 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
                   QString("cursor near column 0 stays visible right of the gutter (at %1, gutter %2)").arg(cx2).arg(gutter->width()));
         }
 
-        // Pointer shapes: I-beam over the code (also below the text) and over fields; arrow on the
-        // gutter. Offscreen has no real cursor, so check which hover handler is hovered and its shape.
+        // Pointer shapes, read from the window: I-beam over the code (also below the text) and
+        // over a field (its text and its padding), arrow on the gutter, pointing hand on Save.
+        // (Round 2: a window-wide MouseArea on top used to hide all of these.)
         if (flick && gutter) {
-            auto *ib = editor->findChild<QObject *>("codeIBeam");
-            auto *ga = editor->findChild<QObject *>("gutterArrow");
+            auto shapeAt = [&](QQuickItem *it, QPointF local) {
+                mouse(win, it->mapToScene(local), QEvent::MouseMove);
+                waitFor([] { return false; }, 30);
+                return int(win->cursor().shape());
+            };
             auto *nameIn = nameF ? nameF->property("input").value<QQuickItem *>() : nullptr;
-            auto *fb = nameF ? nameF->findChild<QObject *>("fieldIBeam") : nullptr;
-            auto at = [&](QQuickItem *it, QPointF local) { mouse(win, it->mapToScene(local), QEvent::MouseMove); waitFor([] { return false; }, 30); };
-            auto hov = [](QObject *h) { return h && h->property("hovered").toBool(); };
-            at(flick, QPointF(flick->width() / 2, 20));
-            const bool onCode = hov(ib) && !hov(ga);
-            at(gutter, QPointF(gutter->width() / 2, 20));
-            const bool onGutter = hov(ga);
-            bool onPad = false;
-            if (nameIn) { at(nameIn->parentItem(), QPointF(3, 10)); onPad = hov(fb); }
-            check(onCode && onGutter && onPad && ib->property("cursorShape").toInt() == Qt::IBeamCursor
-                  && ga->property("cursorShape").toInt() == Qt::ArrowCursor && fb->property("cursorShape").toInt() == Qt::IBeamCursor,
-                  QString("pointer: I-beam over the code (%1) and a field's padding (%2), arrow on the gutter (%3)")
-                      .arg(onCode).arg(onPad).arg(onGutter));
+            auto *save = editor->findChild<QQuickItem *>("saveButton");
+            const int onCode = shapeAt(flick, QPointF(flick->width() / 2, 20));
+            const int below = shapeAt(flick, QPointF(flick->width() / 2, flick->height() - 16)); // above the scroll bar
+            const int onGutter = shapeAt(gutter, QPointF(gutter->width() / 2, 20));
+            const int onText = nameIn ? shapeAt(nameIn, QPointF(nameIn->width() / 2, nameIn->height() / 2)) : -1;
+            const int onPad = nameIn ? shapeAt(nameIn->parentItem(), QPointF(3, 10)) : -1;
+            const int onSave = save ? shapeAt(save, QPointF(save->width() / 2, save->height() / 2)) : -1;
+            check(onCode == Qt::IBeamCursor && below == Qt::IBeamCursor && onGutter == Qt::ArrowCursor
+                  && onText == Qt::IBeamCursor && onPad == Qt::IBeamCursor && onSave == Qt::PointingHandCursor,
+                  QString("pointer: code %1, below the text %2, gutter %3, field text %4, field padding %5, Save %6 (I-beam 4, arrow 0, hand 13)")
+                      .arg(onCode).arg(below).arg(onGutter).arg(onText).arg(onPad).arg(onSave));
             mouse(win, QPointF(1, 1), QEvent::MouseMove); // park the pointer out of the way
         }
     }

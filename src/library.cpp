@@ -12,6 +12,9 @@
 #include <QGuiApplication>
 #include <QRegularExpression>
 #include <algorithm>
+#include <QTextBlock>
+#include <QTextCursor>
+#include <QTextDocument>
 
 Library::Library(const QString &dataDir, const QString &cacheDir, int maxFps, QObject *parent,
                  const QString &configDir)
@@ -328,7 +331,7 @@ QVariant Library::data(const QModelIndex &idx, int role) const
         if (role == SlugRole || role == StateRole) return QString();
         if (role == NameRole) return tr("New shader");
         if (role == ShaderUrlRole || role == StillUrlRole) return QUrl();
-        if (role == LivelyRole) return -1;
+        if (role == LivelyRole || role == CrtRole) return -1;
         return role == StarredRole || role == HiddenRole || role == TrashedRole ? QVariant(false) : QVariant(0);
     }
     if (idx.row() > m_rows.size()) return {};
@@ -357,6 +360,7 @@ QVariant Library::data(const QModelIndex &idx, int role) const
     case TrashedRole: return e.trashed;
     case ChannelsRole: return channelsOf(e.slug);
     case LivelyRole: return livelyOf(e.code);
+    case CrtRole: return e.meta.contains(QStringLiteral("crt")) ? std::clamp(e.meta.value("crt").toInt(), 0, 100) : -1;
     case RemovedRole: {
         const QDateTime t = QDateTime::fromString(e.meta.value("trashed").toString(), Qt::ISODate);
         if (!t.isValid()) return QString();
@@ -374,7 +378,7 @@ QHash<int, QByteArray> Library::roleNames() const
             {StarredRole, "starred"}, {HiddenRole, "hidden"}, {StateRole, "shaderState"},
             {ErrorLineRole, "errorLine"}, {ErrorTextRole, "errorText"}, {ShaderUrlRole, "shaderUrl"},
             {StillUrlRole, "stillUrl"}, {IsNewRole, "isNew"}, {TrashedRole, "trashed"},
-            {RemovedRole, "removed"}, {ChannelsRole, "channels"}, {LivelyRole, "lively"}};
+            {RemovedRole, "removed"}, {ChannelsRole, "channels"}, {LivelyRole, "lively"}, {CrtRole, "crt"}};
 }
 
 QVariantMap Library::get(int row) const
@@ -484,6 +488,23 @@ void Library::setFps(int row, int fps)
     e.dirty = true;
     m_saveTimer.start();
     changed(m_rows[row], {FpsRole});
+}
+
+void Library::setShaderCrt(int row, int amount)
+{
+    if (row < 0 || row >= m_rows.size()) return;
+    ShaderEntry &e = m_entries[m_rows[row]];
+    if (amount < 0) { // back to the Settings default
+        if (!e.meta.contains(QStringLiteral("crt"))) return;
+        e.meta.remove(QStringLiteral("crt"));
+    } else {
+        amount = std::clamp(amount, 0, 100);
+        if (e.meta.contains(QStringLiteral("crt")) && e.meta.value("crt").toInt() == amount) return;
+        e.meta.insert(QStringLiteral("crt"), amount);
+    }
+    e.dirty = true;
+    m_saveTimer.start();
+    changed(m_rows[row], {CrtRole});
 }
 
 QString Library::stillTarget(int row) const
@@ -898,6 +919,47 @@ QStringList Library::allSlugs() const
     QStringList l;
     for (int i : m_rows) l << m_entries[i].slug;
     return l;
+}
+
+bool Library::setHeaderValue(QQuickTextDocument *qdoc, const QString &key, const QString &value)
+{
+    QTextDocument *doc = qdoc ? qdoc->textDocument() : nullptr;
+    if (!doc) return false;
+    static const QHash<QString, QString> aliases = {
+        {QStringLiteral("name"), QStringLiteral("name|title")}, {QStringLiteral("author"), QStringLiteral("author|by")},
+        {QStringLiteral("description"), QStringLiteral("description|desc")}, {QStringLiteral("license"), QStringLiteral("license|licence")}};
+    const QString keys = aliases.value(key.toLower());
+    if (keys.isEmpty()) return false;
+    // Same line shapes as parseHeader ("// @key value", "Key: value", inside one
+    // leading /* */ block too), but the value may be empty so a cleared field
+    // keeps its line and can fill it again.
+    const QRegularExpression re(QStringLiteral(
+        "^(\\s*(?://+|/\\*+|\\*)?\\s*(?:@(?:%1)\\b\\s*[:=]?|(?:%1)\\s*:)[ \\t]*)(.*?)(\\s*\\*/)?\\s*$").arg(keys),
+        QRegularExpression::CaseInsensitiveOption);
+    QTextBlock b = doc->begin();
+    while (b.isValid() && b.text().trimmed().isEmpty()) b = b.next();
+    const bool block = b.isValid() && b.text().trimmed().startsWith(QLatin1String("/*"));
+    for (; b.isValid(); b = b.next()) {
+        const QString t = b.text().trimmed();
+        if (!block && !t.startsWith(QLatin1String("//"))) break;
+        const auto m = re.match(b.text());
+        if (m.hasMatch()) {
+            const QString v = QString(value).replace(u'\n', u' ');
+            if (m.captured(2) == v) return true;
+            QTextCursor c(doc);
+            // Keep typing in one field = one undo step, unless the code changed in between.
+            const bool join = m_lastHeaderEdit.doc == doc && m_lastHeaderEdit.key == key && m_lastHeaderEdit.revision == doc->revision();
+            if (join) c.joinPreviousEditBlock(); else c.beginEditBlock();
+            c.setPosition(b.position() + m.capturedStart(2));
+            c.setPosition(b.position() + m.capturedEnd(2), QTextCursor::KeepAnchor);
+            c.insertText(v);
+            c.endEditBlock();
+            m_lastHeaderEdit = {doc, key, doc->revision()};
+            return true;
+        }
+        if (block && t.contains(QLatin1String("*/"))) break;
+    }
+    return false;
 }
 
 QVariantMap Library::parseHeader(const QString &code)

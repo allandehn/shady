@@ -9,6 +9,9 @@ FocusScope {
     property var item: ({})
     property int quality: 50
     property int fps: 30
+    // CRT strength for this shader: its own (PgUp/PgDn) or the Settings default.
+    property int ownCrt: -1
+    readonly property int crtAmount: ownCrt >= 0 ? ownCrt : library.crtAmount
     property real startTime: 0
     property var meter: null
     // Potato support: session-only adaptation, the too-heavy pause, and
@@ -45,6 +48,7 @@ FocusScope {
         openedAtMinimum = library.crashedLastTime(item.slug)
         quality = theme.software || openedAtMinimum ? 10 : item.quality
         fps = theme.software || openedAtMinimum ? 10 : item.fps
+        ownCrt = item.crt ?? -1
         adapted = 0
         paused = false
         view.time = resumeAt || 0
@@ -86,8 +90,8 @@ FocusScope {
         fps: viewer.fps
         running: viewer.visible && !viewer.paused
         opacity: viewer.paused ? 0.35 : 1
-        crt: library.crt
-        crtAmount: library.crtAmount
+        crt: viewer.crtAmount > 0
+        crtAmount: viewer.crtAmount
         // Potato rule: once the machine shows it's slow (auto-adapt kicked in),
         // the CRT pass drops its glow taps and keeps only the cheap path.
         crtGlow: !library.slowMachine && viewer.adapted === 0
@@ -128,6 +132,10 @@ FocusScope {
         // Narrow window: the hints get their own row under the name when the
         // two don't fit side by side with at least 24 px between them.
         readonly property bool wrapped: nameLabel.implicitWidth + 24 + hintRow.implicitWidth > viewer.width - 2 * margin
+        // The PgUp/PgDn hint only shows when the whole fresh-user row, with it,
+        // fits beside the name (wider and fullscreen windows); else it's left out.
+        readonly property var freshHints: [["↑↓", qsTr("quality")], ["←→", qsTr("fps")], ["pg↑↓", qsTr("crt")], ["?", qsTr("keys")], ["esc", qsTr("back")]]
+        readonly property bool crtHintFits: nameLabel.implicitWidth + 24 + hintMeasure.implicitWidth <= viewer.width - 2 * margin
         readonly property real nameBase: wrapped ? base - Math.round(Math.max(18, u * 0.035)) : base
 
         Rectangle {
@@ -183,30 +191,25 @@ FocusScope {
             readonly property int fs: Math.max(10, Math.round(overlay.u * 0.016))
             Repeater {
                 model: library.learnedViewerKeys ? [["?", qsTr("keys")], ["esc", qsTr("back")]]
-                     : [["↑↓", qsTr("quality")], ["←→", qsTr("fps")], ["?", qsTr("keys")], ["esc", qsTr("back")]]
-                Row {
-                    id: capHint
-                    required property var modelData
-                    required property int index
-                    objectName: "captionHint"
-                    baselineOffset: k.baselineOffset
-                    Label { text: " · "; color: "#8c95c0"; font.pixelSize: hintRow.fs; visible: capHint.index > 0 && capHint.x > 0
-                            style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.45) }
-                    Label { id: k; text: modelData[0]; font.bold: true; font.pixelSize: hintRow.fs
-                            style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.45) }
-                    Label { text: " " + modelData[1]; color: "#8c95c0"; font.pixelSize: hintRow.fs
-                            style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.45) }
-                }
+                     : overlay.crtHintFits ? overlay.freshHints : overlay.freshHints.filter(h => h[0] !== "pg↑↓")
+                CapHint { objectName: "captionHint"; fs: hintRow.fs }
             }
+        }
+        // Invisible copy of the full fresh-user row, only to measure it
+        // (opacity 0, not visible: false, so the Row still lays it out).
+        Row {
+            id: hintMeasure
+            opacity: 0
+            Repeater { model: overlay.freshHints; CapHint { objectName: "captionHintMeasure"; fs: hintRow.fs } }
         }
     }
 
-    // Change badge, dead centre: only for quality, fps and auto-adapt.
+    // Change badge, dead centre: only for quality, fps, CRT and auto-adapt.
     Item {
         id: badge
         objectName: "badge"
         anchors.fill: parent
-        property string changed: ""     // "quality" | "fps" | "auto"
+        property string changed: ""     // "quality" | "fps" | "crt" | "auto"
         property string bigText: ""
         property bool shown: false
         opacity: shown ? 1 : 0
@@ -229,6 +232,7 @@ FocusScope {
                     objectName: "badgeLabel"
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: (badge.changed === "quality" ? qsTr("Quality") : badge.changed === "fps" ? qsTr("FPS")
+                          : badge.changed === "crt" ? qsTr("CRT finish")
                           : badge.changed === "auto" ? qsTr("Auto-adapt") : "").toUpperCase()
                     color: ui.accent; font.pixelSize: Math.max(10, Math.round(badge.u * 0.016)); font.weight: Font.DemiBold
                     font.letterSpacing: Math.max(2, Math.round(badge.u * 0.006))
@@ -339,6 +343,13 @@ FocusScope {
             if (f !== viewer.fps) { viewer.fps = f; library.setFps(viewer.row, f); watch.restartGrace() }
             library.learnedViewerKeys = true
             viewer.flash("fps", qsTr("%1 fps").arg(f))
+        } else if (e.key === Qt.Key_PageUp || e.key === Qt.Key_PageDown) {
+            // CRT for this shader, 10% steps; saved with it like quality and fps.
+            const c = Math.max(0, Math.min(100, Math.round(viewer.crtAmount / 10) * 10 + (e.key === Qt.Key_PageUp ? 10 : -10)))
+            viewer.ownCrt = c
+            library.setShaderCrt(viewer.row, c)
+            library.learnedViewerKeys = true
+            viewer.flash("crt", c === 0 ? qsTr("Off") : qsTr("%1%").arg(c))
         } else if (e.key === Qt.Key_A) {
             library.autoAdapt = !library.autoAdapt
             if (!library.autoAdapt) viewer.adapted = 0
@@ -359,4 +370,18 @@ FocusScope {
     }
 
     KeySheet { id: viewerKeys; objectName: "viewerKeys"; z: 20; fallback: viewer }
+
+    component CapHint: Row {
+        id: capHint
+        required property var modelData
+        required property int index
+        property int fs: 10
+        baselineOffset: k.baselineOffset
+        Label { text: " · "; color: "#8c95c0"; font.pixelSize: capHint.fs; visible: capHint.index > 0 && capHint.x > 0
+                style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.45) }
+        Label { id: k; text: capHint.modelData[0]; font.bold: true; font.pixelSize: capHint.fs
+                style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.45) }
+        Label { text: " " + capHint.modelData[1]; color: "#8c95c0"; font.pixelSize: capHint.fs
+                style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.45) }
+    }
 }
