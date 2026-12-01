@@ -79,6 +79,9 @@ public:
     // (joined with the previous one while you keep typing in the same field). Only an
     // existing line is changed; nothing is ever inserted. False when there is none.
     Q_INVOKABLE bool setHeaderValue(QQuickTextDocument *doc, const QString &key, const QString &value);
+    // Editor auto-indent (see src/indent.h). Returns the new cursor position, or -1.
+    Q_INVOKABLE static int insertIndentedNewline(QQuickTextDocument *doc, int from, int to);
+    Q_INVOKABLE static int insertCloseBrace(QQuickTextDocument *doc, int pos);
 
     void load();
     void seedIfEmpty();

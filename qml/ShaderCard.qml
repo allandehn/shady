@@ -126,6 +126,7 @@ Item {
             }
             ShaderView {
                 id: view
+                objectName: "cardView"
                 anchors.fill: parent
                 // Keep the live view up after leave until the grab is ready, so the
                 // still doesn't flash the old thumbnail or a blank frame.
@@ -137,13 +138,13 @@ Item {
                 fps: Math.min(30, card.fps)
                 property bool showLive: false
                 property int grabGen: 0
+                property bool dying: false
                 property string playingSlug: ""
 
                 function syncLive() {
                     const want = card.live && card.shaderState === "ready" && !card.trashed
                     if (want) {
-                        grabWatch.stop()
-                        grabGen++
+                        cancelGrab()
                         const was = showLive
                         showLive = true
                         playingSlug = card.slug
@@ -151,8 +152,7 @@ Item {
                     } else if (showLive && !card.live) {
                         beginLeaveGrab()
                     } else if (!want) {
-                        grabWatch.stop()
-                        grabGen++
+                        cancelGrab()
                         showLive = false
                         playingSlug = ""
                     }
@@ -170,26 +170,46 @@ Item {
                     const w = Math.max(1, Math.min(256, Math.round(width * dpr)))
                     const h = Math.max(1, Math.min(256, Math.round(height * dpr)))
                     grabWatch.restart()
-                    // Next frame: running is already false, so this is the last painted frame.
-                    Qt.callLater(function () {
+                    // Next frame (~16 ms): running is already false, so this is the last painted frame.
+                    // A Timer, not Qt.callLater: callLater is not cancelled when the card
+                    // is destroyed (tab switch, GridView recycle, close), and then fires
+                    // grabToImage with no QML engine (11 warnings on a full grid).
+                    grabLater.gen = gen
+                    grabLater.slug = slug
+                    grabLater.w = w
+                    grabLater.h = h
+                    grabLater.restart()
+                }
+
+                function cancelGrab() {
+                    grabLater.stop()
+                    grabWatch.stop()
+                    grabGen++
+                }
+
+                function finishLeaveGrab() {
+                    const gen = grabLater.gen
+                    const slug = grabLater.slug
+                    const w = grabLater.w
+                    const h = grabLater.h
+                    if (view.dying || gen !== view.grabGen) return
+                    // Destroyed or already off the window: don't start a grab.
+                    const ok = view.grabToImage(function (res) {
                         if (gen !== view.grabGen) return
-                        const ok = view.grabToImage(function (res) {
-                            if (gen !== view.grabGen) return
-                            grabWatch.stop()
-                            if (res && card.store) card.store.saveStill(slug, res)
-                            if (gen === view.grabGen && !card.live) {
-                                view.showLive = false
-                                view.playingSlug = ""
-                            }
-                        }, Qt.size(w, h))
-                        if (!ok) {
-                            grabWatch.stop()
-                            if (gen === view.grabGen) {
-                                view.showLive = false
-                                view.playingSlug = ""
-                            }
+                        grabWatch.stop()
+                        if (res && card.store) card.store.saveStill(slug, res)
+                        if (gen === view.grabGen && !card.live) {
+                            view.showLive = false
+                            view.playingSlug = ""
                         }
-                    })
+                    }, Qt.size(w, h))
+                    if (!ok) {
+                        grabWatch.stop()
+                        if (gen === view.grabGen) {
+                            view.showLive = false
+                            view.playingSlug = ""
+                        }
+                    }
                 }
 
                 // Recycle (same delegate, new slug): save the old time; no grab.
@@ -201,26 +221,39 @@ Item {
                     function onSlugChanged() {
                         if (view.showLive && card.store && view.playingSlug)
                             card.store.saveResume(view.playingSlug, view.time)
-                        grabWatch.stop()
-                        view.grabGen++
+                        view.cancelGrab()
                         view.showLive = false
                         view.playingSlug = ""
                         view.syncLive()
                     }
                 }
-                Component.onCompleted: view.syncLive()
-                Component.onDestruction: if ((showLive || visible) && card.store && (playingSlug || card.slug))
-                    card.store.saveResume(playingSlug || card.slug, time)
-            }
-            Timer {
-                id: grabWatch
-                interval: 3000
-                onTriggered: {
-                    if (!card.live && view.showLive) {
-                        view.grabGen++
-                        view.showLive = false
-                        view.playingSlug = ""
+                Timer {
+                    id: grabLater
+                    interval: 16
+                    repeat: false
+                    property int gen: 0
+                    property string slug: ""
+                    property int w: 1
+                    property int h: 1
+                    onTriggered: view.finishLeaveGrab()
+                }
+                Timer {
+                    id: grabWatch
+                    interval: 3000
+                    onTriggered: {
+                        if (!card.live && view.showLive) {
+                            view.grabGen++
+                            view.showLive = false
+                            view.playingSlug = ""
+                        }
                     }
+                }
+                Component.onCompleted: view.syncLive()
+                Component.onDestruction: {
+                    view.dying = true
+                    view.cancelGrab()
+                    if ((showLive || visible) && card.store && (playingSlug || card.slug))
+                        card.store.saveResume(playingSlug || card.slug, time)
                 }
             }
             Label {

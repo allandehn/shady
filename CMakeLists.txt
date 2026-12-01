@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(shady VERSION 0.3.0 LANGUAGES CXX)
+project(shady VERSION 0.3.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -24,6 +24,7 @@ qt_add_executable(shady
   src/selftest.h src/selftest.cpp
   src/textures.h src/textures.cpp
   src/glslhighlighter.h src/glslhighlighter.cpp
+  src/indent.h src/indent.cpp
   src/updates.h src/updates.cpp
   src/framemeter.h
 )

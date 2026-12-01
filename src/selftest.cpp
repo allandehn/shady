@@ -10,6 +10,7 @@
 #include "toml.h"
 #include "theme.h"
 #include "glslhighlighter.h"
+#include "indent.h"
 #include <QTextDocument>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -33,8 +34,21 @@
 #include <cstdio>
 #include <functional>
 #include <memory>
+#include <QStringList>
 
 static int g_fails = 0;
+static int g_grabEngineWarnings = 0;
+static QtMessageHandler g_prevHandler = nullptr;
+static void grabMsgHandler(QtMsgType type, const QMessageLogContext &ctx, const QString &msg)
+{
+    if (msg.contains(QLatin1String("grabToImage: item has no QML engine")))
+        ++g_grabEngineWarnings;
+    if (g_prevHandler)
+        g_prevHandler(type, ctx, msg);
+    else
+        std::fprintf(stderr, "%s\n", qPrintable(qFormatLogMessage(type, ctx, msg)));
+}
+
 static void check(bool ok, const QString &what)
 {
     std::printf("%s %s\n", ok ? "PASS" : "FAIL", qPrintable(what));
@@ -496,6 +510,62 @@ int runSelfTest()
         check(Library::parseHeader("void m(){}\n// @name X").isEmpty(), "header: only the leading comment counts");
         check(!Library::parseHeader("// named after nothing\n").contains("name"), "header: plain words need a colon or @");
     }
+    {
+        check(Indent::unitOf("void f(){\n    int x;\n}\n") == "    ", "indent unit: 4-space shader");
+        check(Indent::unitOf("void f(){\n  int x;\n  if (y)\n    z;\n}\n") == "  ", "indent unit: 2-space shader");
+        check(Indent::unitOf("void f(){\n\tint x;\n\tif (y)\n\t\tz;\n}\n") == "\t", "indent unit: tab-indented shader");
+        check(Indent::unitOf("void f(){\n}\n") == "    ", "indent unit: no indented lines, 4 spaces");
+        check(Indent::unitOf("void f(){\n    int a;\n\tint b;\n}\n") == "    ", "indent unit: mixed tabs and spaces, 4 spaces");
+        auto applied = [](const QString &src, int from) {
+            QTextDocument d; d.setPlainText(src);
+            const int p = Indent::insertNewline(&d, from, from);
+            return qMakePair(d.toPlainText(), p);
+        };
+        {
+            const QString src = "void f(){\n    int x;";
+            const auto [t, pos] = applied(src, src.size());
+            check(t == "void f(){\n    int x;\n    " && pos == t.size(), "Enter carries the current line's 4-space indent");
+        }
+        {
+            const QString src = "void f(){\n\tint x;";
+            const auto [t, pos] = applied(src, src.size());
+            check(t == "void f(){\n\tint x;\n\t" && pos == t.size(), "Enter carries a tab indent");
+        }
+        {
+            const QString src = "void f(){\n  int x;";
+            const auto [t, pos] = applied(src, src.size());
+            check(t == "void f(){\n  int x;\n  " && pos == t.size(), "Enter carries a 2-space indent");
+        }
+        {
+            const QString src = "void f(){";
+            const auto [t, pos] = applied(src, src.size());
+            check(t == "void f(){\n    " && pos == t.size(), "Enter after { adds one indent level");
+        }
+        {
+            const QString src = "    void f(){}";
+            const int at = src.indexOf(QLatin1Char('}'));
+            const auto [t, pos] = applied(src, at);
+            check(t == "    void f(){\n        \n    }" && t.left(pos) == "    void f(){\n        " && t.mid(pos) == "\n    }",
+                  "Enter inside {|} opens an indented body, cursor on the middle line");
+        }
+        {
+            QTextDocument d; d.setPlainText(QStringLiteral("void f(){\n    "));
+            const int pos = Indent::insertCloseBrace(&d, d.toPlainText().size());
+            check(d.toPlainText() == QStringLiteral("void f(){\n}") && pos == d.toPlainText().size(), "} dedents a blank 4-space line");
+        }
+        {
+            QTextDocument d; d.setPlainText(QStringLiteral("    int x;"));
+            check(Indent::insertCloseBrace(&d, d.toPlainText().size()) < 0 && d.toPlainText() == QStringLiteral("    int x;"),
+                  "} on a code line is left alone");
+        }
+        {
+            QTextDocument d; d.setPlainText(QStringLiteral("void f(){"));
+            Indent::insertNewline(&d, 9, 9);
+            check(d.toPlainText() == QStringLiteral("void f(){\n    "), "newline plus indent is one edit");
+            d.undo();
+            check(d.toPlainText() == QStringLiteral("void f(){"), "one undo step restores the line");
+        }
+    }
 
     // Theme: Omarchy 4 palette at ~/.local/state/omarchy/current/theme/colors.toml
     {
@@ -767,6 +837,9 @@ static bool saveVaried(const QImage &img, const QString &path)
 
 void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
 {
+    g_grabEngineWarnings = 0;
+    if (!g_prevHandler)
+        g_prevHandler = qInstallMessageHandler(grabMsgHandler);
     auto *list = win->findChild<QQuickItem *>("list");
     auto *viewer = win->findChild<QQuickItem *>("viewer");
     check(list && viewer, "list and viewer exist");
@@ -812,6 +885,10 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
         const int row = viewer->property("row").toInt();
         const int c0 = viewer->property("crtAmount").toInt();
         check(lib->get(row).value("crt").toInt() == -1 && c0 == lib->crtAmount(), QString("CRT follows the Settings default until set (%1)").arg(c0));
+        auto *meta = viewer->findChild<QQuickItem *>("captionMeta");
+        const QString m0 = meta ? meta->property("text").toString() : QString();
+        const QString crt0 = c0 == 0 ? QStringLiteral("crt:off") : QString("crt:%1%").arg(c0);
+        check(m0.contains(crt0), QString("HUD shows the current CRT state (%1, meta %2)").arg(crt0, m0));
         key(win, Qt::Key_PageUp);
         auto *bl = viewer->findChild<QQuickItem *>("badgeLabel");
         auto *bv = viewer->findChild<QQuickItem *>("badgeValue");
@@ -822,6 +899,8 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
                   .arg(bl ? bl->property("text").toString() : "?", bv ? bv->property("text").toString() : "?"));
         auto *vv = viewer->findChild<QQuickItem *>("viewerView");
         check(vv && vv->property("crt").toBool() && vv->property("crtAmount").toInt() == c1, "the CRT pass runs at the shader's strength");
+        const QString m1 = meta ? meta->property("text").toString() : QString();
+        check(m1.contains(QString("crt:%1%").arg(c1)), QString("HUD updates live when PgUp changes CRT (%1, meta %2)").arg(c1).arg(m1));
         if (const QString sd = qEnvironmentVariable("SHADY_SHOTS"); !sd.isEmpty()) {
             for (int i = 0; i < 4; ++i) key(win, Qt::Key_PageUp); // 50%, so the scanlines show in the shot
             waitFor([] { return false; }, 250);
@@ -830,6 +909,8 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
         for (int i = 0; i < 12; ++i) key(win, Qt::Key_PageDown);
         check(viewer->property("crtAmount").toInt() == 0 && bv && bv->property("text").toString() == "Off" && vv && !vv->property("crt").toBool(),
               "PgDn stops at Off, and Off means no CRT pass");
+        const QString mOff = meta ? meta->property("text").toString() : QString();
+        check(mOff.contains(QStringLiteral("crt:off")), "HUD shows crt:off when CRT is Off: " + mOff);
         const int other = row == 0 ? 2 : 0;
         check(lib->get(other).value("crt").toInt() == -1, "other shaders keep the default CRT");
         lib->flush();
@@ -1093,6 +1174,53 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
                 check(t.toDouble() > 2.0, QString("leave also keeps the resume time (%1)").arg(t.toDouble(), 0, 'f', 2));
                 saveVaried(win->grabWindow(), shotDir + "/leave-still-after.png");
             }
+            check(g_grabEngineWarnings == 0,
+                  QString("hover-leave freeze does not call grabToImage without a QML engine (%1)").arg(g_grabEngineWarnings));
+
+            // Teardown race: a leave-grab is queued (or already in flight) and the
+            // cards go away before it finishes (tab switch, GridView recycle, close).
+            auto viewsOn = [&] {
+                QList<QQuickItem *> o;
+                for (QQuickItem *c : allItems(win->contentItem()))
+                    if (c->metaObject()->indexOfMethod("beginLeaveGrab()") >= 0 && c->width() >= 1)
+                        o << c;
+                return o;
+            };
+            auto startGrabs = [&] {
+                const auto views = viewsOn();
+                int n = 0;
+                for (QQuickItem *v : views)
+                    if (QMetaObject::invokeMethod(v, "beginLeaveGrab")) ++n;
+                return n;
+            };
+            auto flushDeadThenSpin = [&](int ms) {
+                // Destroy delegates first (model reset uses deleteLater), then let
+                // the already-queued Qt.callLater run on the now-dead items.
+                QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+                waitFor([] { return false; }, ms);
+            };
+
+            // Pending callLater: start grabs, change tab, flush deletions, then spin.
+            const int nPending = startGrabs();
+            lib->setFilter(Library::Starred);
+            flushDeadThenSpin(400);
+            check(nPending >= 8 && g_grabEngineWarnings == 0,
+                  QString("switching tabs with a pending leave-grab does not warn (%1 warnings, %2 views)").arg(g_grabEngineWarnings).arg(nPending));
+            lib->setFilter(Library::All);
+            waitFor([] { return false; }, 200);
+
+            // In-flight: let the grabs start, then destroy the delegates.
+            const int nFlight = startGrabs();
+            waitFor([] { return false; }, 50);
+            const int beforeFlight = g_grabEngineWarnings;
+            lib->setFilter(Library::Starred);
+            flushDeadThenSpin(400);
+            check(nFlight >= 8 && g_grabEngineWarnings == beforeFlight,
+                  QString("switching tabs with an in-flight leave-grab does not warn (%1 new warnings, %2 views)")
+                      .arg(g_grabEngineWarnings - beforeFlight).arg(nFlight));
+            lib->setFilter(Library::All);
+            waitFor([] { return false; }, 200);
+
             if (th) th->setSoftware(software0);
             lib->setSlowMachine(slow0);
             QCoreApplication::processEvents();
@@ -1251,8 +1379,13 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
             check(vis("captionHint") == 4, QString("fresh user, 620 px: four hints, PgUp/PgDn left out as it doesn't fit (%1)").arg(vis("captionHint")));
             if (auto *m = viewer->findChild<QQuickItem *>("captionMeta")) {
                 const QString t = m->property("text").toString();
-                check(t == t.toLower() && t.contains("quality:") && t.contains("fps"), "meta line is lower case with quality and fps: " + t);
+                check(t == t.toLower() && t.contains("quality:") && t.contains("fps") && t.contains("crt:"),
+                      "meta line is lower case with quality, fps and crt: " + t);
+                check(t.contains("crt:off") || t.contains("crt:fra") || QRegularExpression("crt:\\d+%").match(t).hasMatch(),
+                      "HUD names the CRT state (off or a percentage): " + t);
             }
+            if (const QString sd = qEnvironmentVariable("SHADY_SHOTS"); !sd.isEmpty())
+                win->grabWindow().save(sd + "/viewer-hud.png");
             auto *capOverlay = caption;
             auto layout = [&](const QString &what, bool wantWrapped) {
                 waitFor([] { return false; }, 300);
@@ -1852,6 +1985,42 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
         }
         for (QObject *f : {authF, descF, licF}) f->setProperty("text", "");
     }
+    {   // Auto-indent: Enter keeps the line's indent; Tab still moves focus (not tested here).
+        QMetaObject::invokeMethod(code, "forceActiveFocus");
+        auto typeAt = [&](const QString &src, int pos) {
+            code->setProperty("text", src);
+            code->setProperty("cursorPosition", pos);
+            QMetaObject::invokeMethod(code, "forceActiveFocus");
+        };
+        typeAt(QStringLiteral("void f(){\n    int x;"), QStringLiteral("void f(){\n    int x;").size());
+        key(win, Qt::Key_Return);
+        check(code->property("text").toString() == QStringLiteral("void f(){\n    int x;\n    ")
+              && code->property("cursorPosition").toInt() == code->property("text").toString().size(),
+              "editor Enter carries the 4-space indent");
+        key(win, Qt::Key_Z, "", Qt::ControlModifier);
+        check(code->property("text").toString() == QStringLiteral("void f(){\n    int x;"), "editor: one Ctrl+Z undoes the indented newline");
+
+        typeAt(QStringLiteral("void f(){"), 9);
+        key(win, Qt::Key_Return);
+        check(code->property("text").toString() == QStringLiteral("void f(){\n    "), "editor Enter after { adds one indent level");
+
+        const QString braces = QStringLiteral("    void f(){}");
+        typeAt(braces, braces.indexOf(QLatin1Char('}')));
+        key(win, Qt::Key_Return);
+        check(code->property("text").toString() == QStringLiteral("    void f(){\n        \n    }"),
+              "editor Enter inside {|} opens an indented body");
+
+        typeAt(QStringLiteral("void f(){\n    "), QStringLiteral("void f(){\n    ").size());
+        key(win, Qt::Key_BraceRight, "}");
+        check(code->property("text").toString() == QStringLiteral("void f(){\n}"), "editor } dedents a blank indented line");
+
+        const QString okSrc = QStringLiteral("void mainImage(out vec4 o, in vec2 p) { o = vec4(1.0); }\n");
+        typeAt(okSrc, okSrc.size());
+        key(win, Qt::Key_Return, "", Qt::ControlModifier);
+        check(code->property("text").toString() == okSrc, "Ctrl+Enter compiles and does not insert a newline");
+        waitFor([&] { return editor->property("upToDate").toBool() && !editor->property("compiling").toBool(); }, 20000);
+        check(editor->property("errorLine").toInt() == 0, "Ctrl+Enter compiled the shader");
+    }
     nameF->setProperty("text", "Glass Rain");
     code->setProperty("text", "// Copyright Ana Example, 2024\nvoid mainImage(out vec4 o, in vec2 p)\n{\n    o = vec4(1.0)\n}\n");
     check(editor->property("dirty").toBool(), "unsaved dot on edits");
@@ -2346,6 +2515,8 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
     QMetaObject::invokeMethod(list, "focusRow", Q_ARG(QVariant, 0));
     shotAs("final");
 
+    check(g_grabEngineWarnings == 0,
+          QString("no grabToImage without a QML engine during the whole UI test (%1)").arg(g_grabEngineWarnings));
     std::printf(g_fails ? "UI TEST FAILED (%d)\n" : "ALL PASS\n", g_fails);
     QCoreApplication::exit(g_fails ? 1 : 0);
 }
