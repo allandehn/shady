@@ -1,6 +1,7 @@
 #include <QCryptographicHash>
 #include <QSet>
 #include "library.h"
+#include "indent.h"
 #include "toml.h"
 #include "textures.h"
 #include <QDir>
@@ -1369,4 +1370,16 @@ void Library::livelyFailed(const QString &code)
 {
     m_livelySkip.insert(sha1(code));
     livelyBegin();
+}
+
+int Library::insertIndentedNewline(QQuickTextDocument *qdoc, int from, int to)
+{
+    QTextDocument *doc = qdoc ? qdoc->textDocument() : nullptr;
+    return Indent::insertNewline(doc, from, to);
+}
+
+int Library::insertCloseBrace(QQuickTextDocument *qdoc, int pos)
+{
+    QTextDocument *doc = qdoc ? qdoc->textDocument() : nullptr;
+    return Indent::insertCloseBrace(doc, pos);
 }

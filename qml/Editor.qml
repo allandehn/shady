@@ -330,6 +330,14 @@ FocusScope {
                     Keys.onPressed: (e) => {
                         if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && (e.modifiers & Qt.ControlModifier)) {
                             ed.compile(); e.accepted = true
+                        } else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
+                            // Tab stays focus-traversal (next field / Compile). Enter keeps
+                            // the line's indent, and adds a level after '{'.
+                            const pos = library.insertIndentedNewline(code.textDocument, code.selectionStart, code.selectionEnd)
+                            if (pos >= 0) { code.cursorPosition = pos; e.accepted = true }
+                        } else if (e.text === "}" && !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier))) {
+                            const pos = library.insertCloseBrace(code.textDocument, code.cursorPosition)
+                            if (pos >= 0) { code.cursorPosition = pos; e.accepted = true }
                         } else if (e.key === Qt.Key_H && (e.modifiers & Qt.ControlModifier)) {
                             ed.toggleHeatmap(); e.accepted = true
                         }

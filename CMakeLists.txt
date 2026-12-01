@@ -24,6 +24,7 @@ qt_add_executable(shady
   src/selftest.h src/selftest.cpp
   src/textures.h src/textures.cpp
   src/glslhighlighter.h src/glslhighlighter.cpp
+  src/indent.h src/indent.cpp
   src/updates.h src/updates.cpp
   src/framemeter.h
 )

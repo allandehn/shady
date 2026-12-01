@@ -10,6 +10,7 @@
 #include "toml.h"
 #include "theme.h"
 #include "glslhighlighter.h"
+#include "indent.h"
 #include <QTextDocument>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -508,6 +509,62 @@ int runSelfTest()
         check(v.value("name") == "Glass Rain" && v.value("author") == "Ana" && v.value("license") == "CC BY 3.0", "header: Key: variants in a block comment");
         check(Library::parseHeader("void m(){}\n// @name X").isEmpty(), "header: only the leading comment counts");
         check(!Library::parseHeader("// named after nothing\n").contains("name"), "header: plain words need a colon or @");
+    }
+    {
+        check(Indent::unitOf("void f(){\n    int x;\n}\n") == "    ", "indent unit: 4-space shader");
+        check(Indent::unitOf("void f(){\n  int x;\n  if (y)\n    z;\n}\n") == "  ", "indent unit: 2-space shader");
+        check(Indent::unitOf("void f(){\n\tint x;\n\tif (y)\n\t\tz;\n}\n") == "\t", "indent unit: tab-indented shader");
+        check(Indent::unitOf("void f(){\n}\n") == "    ", "indent unit: no indented lines, 4 spaces");
+        check(Indent::unitOf("void f(){\n    int a;\n\tint b;\n}\n") == "    ", "indent unit: mixed tabs and spaces, 4 spaces");
+        auto applied = [](const QString &src, int from) {
+            QTextDocument d; d.setPlainText(src);
+            const int p = Indent::insertNewline(&d, from, from);
+            return qMakePair(d.toPlainText(), p);
+        };
+        {
+            const QString src = "void f(){\n    int x;";
+            const auto [t, pos] = applied(src, src.size());
+            check(t == "void f(){\n    int x;\n    " && pos == t.size(), "Enter carries the current line's 4-space indent");
+        }
+        {
+            const QString src = "void f(){\n\tint x;";
+            const auto [t, pos] = applied(src, src.size());
+            check(t == "void f(){\n\tint x;\n\t" && pos == t.size(), "Enter carries a tab indent");
+        }
+        {
+            const QString src = "void f(){\n  int x;";
+            const auto [t, pos] = applied(src, src.size());
+            check(t == "void f(){\n  int x;\n  " && pos == t.size(), "Enter carries a 2-space indent");
+        }
+        {
+            const QString src = "void f(){";
+            const auto [t, pos] = applied(src, src.size());
+            check(t == "void f(){\n    " && pos == t.size(), "Enter after { adds one indent level");
+        }
+        {
+            const QString src = "    void f(){}";
+            const int at = src.indexOf(QLatin1Char('}'));
+            const auto [t, pos] = applied(src, at);
+            check(t == "    void f(){\n        \n    }" && t.left(pos) == "    void f(){\n        " && t.mid(pos) == "\n    }",
+                  "Enter inside {|} opens an indented body, cursor on the middle line");
+        }
+        {
+            QTextDocument d; d.setPlainText(QStringLiteral("void f(){\n    "));
+            const int pos = Indent::insertCloseBrace(&d, d.toPlainText().size());
+            check(d.toPlainText() == QStringLiteral("void f(){\n}") && pos == d.toPlainText().size(), "} dedents a blank 4-space line");
+        }
+        {
+            QTextDocument d; d.setPlainText(QStringLiteral("    int x;"));
+            check(Indent::insertCloseBrace(&d, d.toPlainText().size()) < 0 && d.toPlainText() == QStringLiteral("    int x;"),
+                  "} on a code line is left alone");
+        }
+        {
+            QTextDocument d; d.setPlainText(QStringLiteral("void f(){"));
+            Indent::insertNewline(&d, 9, 9);
+            check(d.toPlainText() == QStringLiteral("void f(){\n    "), "newline plus indent is one edit");
+            d.undo();
+            check(d.toPlainText() == QStringLiteral("void f(){"), "one undo step restores the line");
+        }
     }
 
     // Theme: Omarchy 4 palette at ~/.local/state/omarchy/current/theme/colors.toml
@@ -1927,6 +1984,42 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
                   QString("one Ctrl+Z in the code undoes the field's typing, and the field follows (%1)").arg(authF->property("text").toString()));
         }
         for (QObject *f : {authF, descF, licF}) f->setProperty("text", "");
+    }
+    {   // Auto-indent: Enter keeps the line's indent; Tab still moves focus (not tested here).
+        QMetaObject::invokeMethod(code, "forceActiveFocus");
+        auto typeAt = [&](const QString &src, int pos) {
+            code->setProperty("text", src);
+            code->setProperty("cursorPosition", pos);
+            QMetaObject::invokeMethod(code, "forceActiveFocus");
+        };
+        typeAt(QStringLiteral("void f(){\n    int x;"), QStringLiteral("void f(){\n    int x;").size());
+        key(win, Qt::Key_Return);
+        check(code->property("text").toString() == QStringLiteral("void f(){\n    int x;\n    ")
+              && code->property("cursorPosition").toInt() == code->property("text").toString().size(),
+              "editor Enter carries the 4-space indent");
+        key(win, Qt::Key_Z, "", Qt::ControlModifier);
+        check(code->property("text").toString() == QStringLiteral("void f(){\n    int x;"), "editor: one Ctrl+Z undoes the indented newline");
+
+        typeAt(QStringLiteral("void f(){"), 9);
+        key(win, Qt::Key_Return);
+        check(code->property("text").toString() == QStringLiteral("void f(){\n    "), "editor Enter after { adds one indent level");
+
+        const QString braces = QStringLiteral("    void f(){}");
+        typeAt(braces, braces.indexOf(QLatin1Char('}')));
+        key(win, Qt::Key_Return);
+        check(code->property("text").toString() == QStringLiteral("    void f(){\n        \n    }"),
+              "editor Enter inside {|} opens an indented body");
+
+        typeAt(QStringLiteral("void f(){\n    "), QStringLiteral("void f(){\n    ").size());
+        key(win, Qt::Key_BraceRight, "}");
+        check(code->property("text").toString() == QStringLiteral("void f(){\n}"), "editor } dedents a blank indented line");
+
+        const QString okSrc = QStringLiteral("void mainImage(out vec4 o, in vec2 p) { o = vec4(1.0); }\n");
+        typeAt(okSrc, okSrc.size());
+        key(win, Qt::Key_Return, "", Qt::ControlModifier);
+        check(code->property("text").toString() == okSrc, "Ctrl+Enter compiles and does not insert a newline");
+        waitFor([&] { return editor->property("upToDate").toBool() && !editor->property("compiling").toBool(); }, 20000);
+        check(editor->property("errorLine").toInt() == 0, "Ctrl+Enter compiled the shader");
     }
     nameF->setProperty("text", "Glass Rain");
     code->setProperty("text", "// Copyright Ana Example, 2024\nvoid mainImage(out vec4 o, in vec2 p)\n{\n    o = vec4(1.0)\n}\n");
