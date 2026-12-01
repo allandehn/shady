@@ -828,6 +828,10 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
         const int row = viewer->property("row").toInt();
         const int c0 = viewer->property("crtAmount").toInt();
         check(lib->get(row).value("crt").toInt() == -1 && c0 == lib->crtAmount(), QString("CRT follows the Settings default until set (%1)").arg(c0));
+        auto *meta = viewer->findChild<QQuickItem *>("captionMeta");
+        const QString m0 = meta ? meta->property("text").toString() : QString();
+        const QString crt0 = c0 == 0 ? QStringLiteral("crt:off") : QString("crt:%1%").arg(c0);
+        check(m0.contains(crt0), QString("HUD shows the current CRT state (%1, meta %2)").arg(crt0, m0));
         key(win, Qt::Key_PageUp);
         auto *bl = viewer->findChild<QQuickItem *>("badgeLabel");
         auto *bv = viewer->findChild<QQuickItem *>("badgeValue");
@@ -838,6 +842,8 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
                   .arg(bl ? bl->property("text").toString() : "?", bv ? bv->property("text").toString() : "?"));
         auto *vv = viewer->findChild<QQuickItem *>("viewerView");
         check(vv && vv->property("crt").toBool() && vv->property("crtAmount").toInt() == c1, "the CRT pass runs at the shader's strength");
+        const QString m1 = meta ? meta->property("text").toString() : QString();
+        check(m1.contains(QString("crt:%1%").arg(c1)), QString("HUD updates live when PgUp changes CRT (%1, meta %2)").arg(c1).arg(m1));
         if (const QString sd = qEnvironmentVariable("SHADY_SHOTS"); !sd.isEmpty()) {
             for (int i = 0; i < 4; ++i) key(win, Qt::Key_PageUp); // 50%, so the scanlines show in the shot
             waitFor([] { return false; }, 250);
@@ -846,6 +852,8 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
         for (int i = 0; i < 12; ++i) key(win, Qt::Key_PageDown);
         check(viewer->property("crtAmount").toInt() == 0 && bv && bv->property("text").toString() == "Off" && vv && !vv->property("crt").toBool(),
               "PgDn stops at Off, and Off means no CRT pass");
+        const QString mOff = meta ? meta->property("text").toString() : QString();
+        check(mOff.contains(QStringLiteral("crt:off")), "HUD shows crt:off when CRT is Off: " + mOff);
         const int other = row == 0 ? 2 : 0;
         check(lib->get(other).value("crt").toInt() == -1, "other shaders keep the default CRT");
         lib->flush();
@@ -1314,8 +1322,13 @@ void runUiTest(QQuickWindow *win, Library *lib, const QString &shot)
             check(vis("captionHint") == 4, QString("fresh user, 620 px: four hints, PgUp/PgDn left out as it doesn't fit (%1)").arg(vis("captionHint")));
             if (auto *m = viewer->findChild<QQuickItem *>("captionMeta")) {
                 const QString t = m->property("text").toString();
-                check(t == t.toLower() && t.contains("quality:") && t.contains("fps"), "meta line is lower case with quality and fps: " + t);
+                check(t == t.toLower() && t.contains("quality:") && t.contains("fps") && t.contains("crt:"),
+                      "meta line is lower case with quality, fps and crt: " + t);
+                check(t.contains("crt:off") || t.contains("crt:fra") || QRegularExpression("crt:\\d+%").match(t).hasMatch(),
+                      "HUD names the CRT state (off or a percentage): " + t);
             }
+            if (const QString sd = qEnvironmentVariable("SHADY_SHOTS"); !sd.isEmpty())
+                win->grabWindow().save(sd + "/viewer-hud.png");
             auto *capOverlay = caption;
             auto layout = [&](const QString &what, bool wantWrapped) {
                 waitFor([] { return false; }, 300);

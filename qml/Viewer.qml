@@ -160,6 +160,7 @@ FocusScope {
                 if (viewer.item.license) p.push(viewer.item.license)
                 p.push(qsTr("quality") + ":" + viewer.renderQuality + "%")
                 p.push(qsTr("%1 fps").arg(viewer.fps))
+                p.push(qsTr("crt") + ":" + (viewer.crtAmount > 0 ? viewer.crtAmount + "%" : qsTr("Off")))
                 if (viewer.lively >= 0) p.push(qsTr("lively") + ":" + viewer.lively + "%")
                 return p.join(" · ").toLowerCase()
             }
