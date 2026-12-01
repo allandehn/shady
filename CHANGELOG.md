@@ -18,6 +18,12 @@
 - Viewer: CRT finish per shader. PgUp/PgDn change it live in 10% steps with a centred badge, and it's saved in that shader's `shader.toml`; shaders you haven't changed follow the Settings default. The bottom hint row shows `pg↑↓ crt` when it fits beside the name (wider windows and fullscreen).
 - Editor: long shaders (over 10 000 characters, e.g. Beetle Wing Cases) no longer leave lines blank further down when the first frame beat our whole-document switch; every line is drawn on every open, without selecting first.
 
+## 0.3.1
+
+- Grid: leaving a live card no longer prints `grabToImage: item has no QML engine` when the card goes away before the freeze-frame grab runs (tab switch, scrolling the grid, closing the window). The last-frame still still freezes on a normal leave.
+- Viewer: the bottom caption now includes the shader's CRT finish (`crt:50%`, or `crt:off`), and it follows PgUp/PgDn live.
+- Editor: Enter keeps the line's indent (tabs, 2 spaces or 4 spaces, detected from the file; 4 spaces if unclear) and adds a level after `{`. Enter inside `{|}` opens a body line; `}` on a blank indented line steps back one level. Tab still moves to the next field.
+
 ## 0.3.0
 
 - CRT finish: a 0–100% slider in Settings (`,` → CRT finish, ←/→ to adjust) instead of on/off. Scanlines, a pixel-snapped aperture grille and glow, viewer only, no extra cost at 0%; 100% is loud on purpose. An old `crt = true` becomes 50%; `SHADY_CRT=0–100` overrides it for one run.
