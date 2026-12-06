@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.3.1
+
+- Grid: live previews pause while the window is minimised or hidden. Corner rounding follows Hyprland's `configreloaded` events on socket2 instead of a `hyprctl` every second (a slower poll remains if the socket isn't there).
+- Grid: hover previews resume where they left off in the same session. The resume time is kept on the list, not in a per-card copy, and is also saved when a playing card is recycled.
+- Grid: when a hover preview stops, the card freezes on that last frame for the rest of the session. The still is a card-sized grab, kept on the list next to the resume time (LRU of 64, not written to disk). The live view stays up until the grab is ready, so the old thumbnail never flashes; a recycled card shows the same still when it comes back.
 - Sixteen new examples ported from Gökay Aydoğan's [GLSL Studies](https://github.com/gokayfem/glsl-studies) (MIT): water, wings, scales, gems and optics, twenty-two examples in all. Their licence and third-party notices are installed with the package. Examples you deleted or put in the Trash stay there.
 - README: a short pitch at the top (what you can do, what you need, how it renders) and a fresh start-page screenshot.
 - Editor: after a compile, the first error (or warning) line is scrolled into view, with a little room around it, without moving the cursor. Warnings from glslang are listed after the errors, with a yellow (`color3`) 2 px bar, gutter and faint tint; a line with both keeps the red error mark. Long lines can be scrolled sideways; the gutter and the bars stay put.
@@ -17,9 +22,6 @@
 - Editor: typing in Name, Author, License or Description updates an existing `// @name`-style line in the leading comment. A missing line is never added; one undo step per typed run.
 - Viewer: CRT finish per shader. PgUp/PgDn change it live in 10% steps with a centred badge, and it's saved in that shader's `shader.toml`; shaders you haven't changed follow the Settings default. The bottom hint row shows `pg↑↓ crt` when it fits beside the name (wider windows and fullscreen).
 - Editor: long shaders (over 10 000 characters, e.g. Beetle Wing Cases) no longer leave lines blank further down when the first frame beat our whole-document switch; every line is drawn on every open, without selecting first.
-
-## 0.3.1
-
 - Grid: leaving a live card no longer prints `grabToImage: item has no QML engine` when the card goes away before the freeze-frame grab runs (tab switch, scrolling the grid, closing the window). The last-frame still still freezes on a normal leave.
 - Viewer: the bottom caption now includes the shader's CRT finish (`crt:50%`, or `crt:off`), and it follows PgUp/PgDn live.
 - Editor: Enter keeps the line's indent (tabs, 2 spaces or 4 spaces, detected from the file; 4 spaces if unclear) and adds a level after `{`. Enter inside `{|}` opens a body line; `}` on a blank indented line steps back one level. Tab still moves to the next field.

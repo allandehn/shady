@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Release Shady: bump, build, test, commit, tag, push, sign the package,
-# update the pacman repo (GitHub release "repo") and publish a GitHub release.
+# Release Shady: confirm the version bump is already on main, build, test,
+# tag, push, sign the package, update the pacman repo (GitHub release "repo")
+# and publish a GitHub release.
 # Modelled on OmaEar's scripts/release.sh.
 #
 #   scripts/release.sh [--dry-run] X.Y.Z [NOTES_FILE]
@@ -34,7 +35,16 @@ DRY=0
 VER=${1:-}; NOTES_FILE=${2:-}
 
 export GIT_EDITOR=false EDITOR=false VISUAL=false GIT_TERMINAL_PROMPT=0 GH_PROMPT_DISABLED=1
-export GIT_SSH_COMMAND=${GIT_SSH_COMMAND:-ssh -o BatchMode=yes}
+# A caller-set GIT_SSH_COMMAND is left alone. Otherwise BatchMode (no prompt)
+# is the default; a real run may switch to IdentityAgent once the key is in
+# the agent (Allan's github.com ssh config has IdentityAgent none — never
+# edit that config).
+_SHADY_GIT_SSH_FROM_CALLER=0
+if [[ -n ${GIT_SSH_COMMAND:-} ]]; then
+  _SHADY_GIT_SSH_FROM_CALLER=1
+else
+  export GIT_SSH_COMMAND="ssh -o BatchMode=yes"
+fi
 command -v timeout >/dev/null || { echo "missing tool: timeout (coreutils)" >&2; exit 1; }
 SCALE=${SHADY_TIMEOUT_SCALE:-1}
 STEP=startup
@@ -50,6 +60,38 @@ t() {
     die "TIMED OUT after ${secs}s: $*${TIMEOUT_HINT:+ ($TIMEOUT_HINT)}"
   fi
   return $rc
+}
+
+# On a real run only: if an ssh-agent is reachable and ~/.ssh/id_ed25519 is
+# not already loaded, add it for 15 minutes. While it is loaded (added or
+# already there) and the caller didn't set GIT_SSH_COMMAND, git uses
+# IdentityAgent so github.com can see the key.
+load_github_key() {
+  [[ -n ${SSH_AUTH_SOCK:-} ]] || return 0
+  local rc=0
+  ssh-add -l >/dev/null 2>&1 || rc=$?
+  (( rc == 2 )) && return 0
+  local key=$HOME/.ssh/id_ed25519
+  local pub=$key.pub
+  local want
+  if [[ -f $pub ]]; then
+    want=$(ssh-keygen -lf "$pub" | awk '{print $2}')
+  elif [[ -f $key ]]; then
+    want=$(ssh-keygen -lf "$key" | awk '{print $2}')
+  else
+    die "ssh key not found: $key"
+  fi
+  [[ -n $want ]] || die "could not read fingerprint of $key"
+  local list=""
+  list=$(ssh-add -l 2>/dev/null) || true
+  if ! printf '%s\n' "$list" | awk '{print $2}' | grep -qx -- "$want"; then
+    [[ -f $key ]] || die "ssh key not found: $key"
+    echo "Adding $key to the ssh-agent for 15 minutes..."
+    ssh-add -t 15m "$key" || die "ssh-add -t 15m $key failed"
+  fi
+  if (( ! _SHADY_GIT_SSH_FROM_CALLER )); then
+    export GIT_SSH_COMMAND="ssh -o IdentityAgent=$SSH_AUTH_SOCK"
+  fi
 }
 
 [[ $VER =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "usage: $0 [--dry-run] X.Y.Z [NOTES_FILE]"
@@ -77,6 +119,7 @@ t 300 gpg -u "$KEY" --clearsign >/dev/null 2>&1 \
   || die "test signature with $KEY failed (passphrase dialog cancelled or wrong passphrase?)"
 TIMEOUT_HINT=
 if (( ! DRY )); then
+  load_github_key
   command -v gh >/dev/null || die "missing tool: gh"
   t 120 git fetch -q origin main
   [[ $(git rev-parse HEAD) == $(git rev-parse origin/main) ]] || die "main is not in sync with origin/main (pull/push first)"
