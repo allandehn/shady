@@ -63,7 +63,7 @@ t() {
 }
 
 # On a real run only: if an ssh-agent is reachable and ~/.ssh/id_ed25519 is
-# not already loaded, add it for 2 minutes. While it is loaded (added or
+# not already loaded, add it for 15 minutes. While it is loaded (added or
 # already there) and the caller didn't set GIT_SSH_COMMAND, git uses
 # IdentityAgent so github.com can see the key.
 load_github_key() {
@@ -86,8 +86,8 @@ load_github_key() {
   list=$(ssh-add -l 2>/dev/null) || true
   if ! printf '%s\n' "$list" | awk '{print $2}' | grep -qx -- "$want"; then
     [[ -f $key ]] || die "ssh key not found: $key"
-    echo "Adding $key to the ssh-agent for 2 minutes..."
-    ssh-add -t 2m "$key" || die "ssh-add -t 2m $key failed"
+    echo "Adding $key to the ssh-agent for 15 minutes..."
+    ssh-add -t 15m "$key" || die "ssh-add -t 15m $key failed"
   fi
   if (( ! _SHADY_GIT_SSH_FROM_CALLER )); then
     export GIT_SSH_COMMAND="ssh -o IdentityAgent=$SSH_AUTH_SOCK"
